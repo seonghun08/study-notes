@@ -1,5 +1,5 @@
 // 화면 동작: 노트 읽기, 트리 다이어그램, 라우팅(#id, #read/id), 목차, 폭 조절, 줌, 검색, 키보드
-// 노트 데이터는 main.html의 <script type="text/markdown"> 블록에서 읽음
+// 노트 데이터는 index.html의 <script type="text/markdown"> 블록에서 읽음
 (() => {
   const { render: md, dedent, esc, attr } = Markdown;
   const ROOT = 'all', ROOT_TITLE = '공부 저장소';

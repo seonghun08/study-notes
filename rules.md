@@ -7,7 +7,7 @@
 
 ```
 study-notes/
-├ main.html        화면 뼈대 + 모든 노트 (노트는 여기서만 추가, 수정)
+├ index.html       화면 뼈대 + 모든 노트 (노트는 여기서만 추가, 수정)
 ├ rules.md         이 문서
 ├ css/
 │  ├ base.css      색상 변수(라이트/다크), 기본 요소, 버튼, 상단바, 탭, 화면 전환
@@ -20,14 +20,14 @@ study-notes/
    └ app.js        화면 동작 (트리, 라우팅, 목차, 검색, 줌 등)
 ```
 
-- 빌드 도구 없음. `main.html`을 더블클릭해서 바로 열 수 있어야 한다.
+- 빌드 도구 없음. `index.html`을 더블클릭해서 바로 열 수 있어야 한다.
   - 그래서 `import`(ES 모듈)와 `fetch`를 쓰지 않는다 (`file://`에서 막힘).
   - 스크립트는 `<script src>`로 순서대로 로드: `highlight.js` → `markdown.js` → `app.js`
 - CSS 로드 순서: `base` → `tree` → `reader` → `mobile`
 
 ## 2. 노트 추가
 
-노트 하나 = `main.html`의 `<!-- NOTES:START -->`와 `<!-- NOTES:END -->` 사이 블록 하나.
+노트 하나 = `index.html`의 `<!-- NOTES:START -->`와 `<!-- NOTES:END -->` 사이 블록 하나.
 
 ```html
 <script type="text/markdown" data-id="thread-pool-executor" data-parent="executor-service"
@@ -108,7 +108,7 @@ study-notes/
 
 ## 7. 코드 규칙
 
-- 노트 데이터는 `main.html`에만 둔다. JS와 CSS에는 노트 내용을 넣지 않는다.
+- 노트 데이터는 `index.html`에만 둔다. JS와 CSS에는 노트 내용을 넣지 않는다.
 - 트리 연결선은 `app.js`의 `layoutLines()`가 위치를 계산해 맞춘다. 트리 CSS를 바꾸면 줌 100%, 90%와 가로, 세로에서 선이 끊기지 않는지 확인한다.
 - 새 화면 문구에도 가운뎃점(·)을 쓰지 않는다.
 - 색상은 `base.css`의 변수(`--blue`, `--g100` 등)를 쓴다. 다크 모드는 변수만 바꿔서 대응한다.
