@@ -1,0 +1,127 @@
+/* 개요 화면: 트리 다이어그램, 노드, 연결선, 옆 패널, 줌/단계 버튼 */
+/* 개요 모드: 트리 다이어그램 */
+.canvas-box { flex: 1; position: relative; min-width: 0; background: var(--canvas); }
+#canvas { position: absolute; inset: 0; overflow: auto; cursor: grab; }
+#canvas.grabbing { cursor: grabbing; user-select: none; }
+.zoom { position: absolute; left: 20px; bottom: 20px; display: flex; background: var(--card); border-radius: 12px; box-shadow: var(--shadow); border: 1px solid var(--g200); overflow: hidden; z-index: 2; }
+.zoom button { border: 0; background: none; color: var(--g700); padding: 7px 12px; font-size: 14px; font-weight: 600; min-width: 38px; }
+.zoom button:hover { background: var(--g100); }
+.canvas-hint { position: absolute; right: 20px; bottom: 24px; font-size: 13px; color: var(--g500); z-index: 2; }
+
+/* 개요 모드: 옆에서 열리는 패널 */
+.canvas-box { --peek-w: min(640px, 52vw); overflow: hidden; }
+.peek { position: absolute; top: 0; right: 0; bottom: 0; width: var(--peek-w); z-index: 4; overflow-y: auto;
+  background: var(--bg); border-left: 1px solid var(--g200); box-shadow: -16px 0 40px rgba(0,0,0,.08);
+  transform: translateX(102%); visibility: hidden;
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s linear .32s; }
+.peek.open { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+.peek .reader-head-inner, .peek .reader-body { padding-left: 28px; padding-right: 28px; }
+.peek .reader-head-inner .btn { flex-shrink: 0; }
+.tree { transition: padding-right .32s cubic-bezier(.2,.8,.2,1); }
+.canvas-box.peeking .tree { padding-right: calc(var(--peek-w) + 64px); }
+.canvas-box.peeking .canvas-hint { display: none; }
+.peek-resizer { position: absolute; top: 0; bottom: 0; right: calc(var(--peek-w) - 5px); width: 10px; z-index: 5; cursor: col-resize; display: none; }
+.peek-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background .15s; }
+.peek-resizer:hover::after, .peek-resizer.active::after { background: var(--blue); }
+.canvas-box.peeking .peek-resizer { display: block; }
+.canvas-box.resizing .tree, .canvas-box.resizing .peek { transition: none; }
+.canvas-box.resizing { cursor: col-resize; user-select: none; }
+.close { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; border: 0; background: var(--g100); color: var(--g600); font-size: 14px; }
+.close:hover { background: var(--g200); color: var(--g800); }
+
+/* 트리 공통 */
+.tree { width: max-content; min-width: 100%; padding: 48px 64px 140px 104px; } /* 왼쪽은 단계 버튼 자리 */
+.tree ul { display: flex; position: relative; margin: 0; }
+.tree li { list-style: none; position: relative; display: flex; align-items: center; }
+/* box-sizing: '*' 규칙은 ::before/::after에 적용되지 않음 → 직접 지정해야 선 위치가 서로 맞음 */
+.tree li::before, .tree li::after, .tree ul::before { box-sizing: border-box; transition: border-color .2s; }
+.tree > ul > li::before, .tree > ul > li::after { display: none; }
+.node-box { position: relative; z-index: 1; display: flex; align-items: center; } /* 연결선보다 위 (접기 버튼이 선에 가려지지 않게) */
+.fold { position: absolute; z-index: 1; }
+/* 포커스: 선택한 개념의 경로와 하위만 진하게 */
+.tree li.off::before, .tree li.off::after, .tree li.off > ul::before { border-color: var(--g200); }
+
+/* 가로 트리: 왼쪽 → 오른쪽 (형제는 아래로 쌓임) */
+.tree.h { min-height: 100%; display: flex; align-items: center; }
+.tree.h ul { flex-direction: column; justify-content: center; padding: 0 0 0 28px; }
+.tree.h > ul { padding-left: 0; }
+.tree.h li { flex-direction: row; padding: 5px 0 5px 28px; }
+.tree.h li::before, .tree.h li::after { content: ""; position: absolute; left: 0; width: 28px; border-left: 2px solid var(--line); }
+/* --c: 이 노드 중심 위치, --m: 부모 노드 중심 위치 (스크립트가 정수 px로 계산, 없으면 50%) */
+.tree.h li::before { top: 0; height: calc(var(--c, 50%) + 1px); border-bottom: 2px solid var(--line); }
+.tree.h li::after { top: calc(var(--c, 50%) - 1px); bottom: 0; }
+.tree.h li:first-child::before { border: 0 none; }
+.tree.h li:first-child::after { border-top: 2px solid var(--line); border-top-left-radius: 12px; }
+.tree.h li:last-child::after { border: 0 none; }
+.tree.h li:last-child::before { border-bottom-left-radius: 12px; }
+.tree.h li:only-child::before { border: 0 none; border-bottom: 2px solid var(--line); border-radius: 0; }
+.tree.h li:only-child::after { display: none; }
+.tree.h ul ul::before { content: ""; position: absolute; left: 0; top: calc(var(--m, 50%) - 1px); width: 28px; border-top: 2px solid var(--line); }
+.tree.h > ul > li { padding-left: 0; }
+.tree.h .fold { left: calc(100% - 11px); top: 50%; transform: translateY(-50%); }
+/* 부모와 같은 줄에 놓인 자식(.snap): 부모 → 자식 선을 한 요소로 그림 (두 선을 이으면 줌에 따라 1px 어긋남) */
+.tree.h ul.snap::before, .tree.v ul.snap::before { display: none; }
+.tree.h li.snap::before { border-bottom: 0; }
+.tree.h li.snap::after { border-top: 0; }
+.tree.h li.snap > .node-box::before { content: ""; position: absolute; right: 100%; top: calc(50% - 1px); width: 45px; height: 2px; /* 56px에서 부모 접기 버튼이 튀어나온 11px 제외 */ background: var(--line); transition: background .2s; }
+.tree li.off > .node-box::before { background: var(--g200); }
+
+/* 세로 트리: 위 → 아래 (형제는 옆으로 퍼짐) */
+.tree.v ul { justify-content: center; padding: 30px 0 0; }
+.tree.v > ul { padding-top: 0; }
+.tree.v li { flex-direction: column; padding: 30px 8px 0; }
+.tree.v li::before, .tree.v li::after { content: ""; position: absolute; top: 0; height: 30px; border-top: 2px solid var(--line); }
+.tree.v li::before { left: 0; width: calc(var(--c, 50%) + 1px); }
+.tree.v li::after { left: calc(var(--c, 50%) - 1px); right: 0; border-left: 2px solid var(--line); }
+.tree.v li:only-child::before, .tree.v li:only-child::after { display: none; }
+.tree.v li:only-child { padding-top: 0; }
+.tree.v li:first-child::before, .tree.v li:last-child::after { border: 0 none; }
+.tree.v li:last-child::before { border-right: 2px solid var(--line); border-radius: 0 12px 0 0; }
+.tree.v li:first-child::after { border-radius: 12px 0 0 0; }
+.tree.v ul ul::before { content: ""; position: absolute; top: 0; left: calc(var(--m, 50%) - 1px); height: 30px; border-left: 2px solid var(--line); }
+.tree.v > ul > li { padding-top: 0; }
+.tree.v .node-box { flex-direction: column; }
+.tree.v .fold { bottom: -11px; left: 50%; transform: translateX(-50%); }
+.tree.v li.snap::after { border-left: 0; }
+.tree.v li.snap > .node-box::before { content: ""; position: absolute; bottom: 100%; left: calc(50% - 1px); width: 2px; height: 49px; background: var(--line); transition: background .2s; }
+.tree.v li.snap:only-child > .node-box::before { height: 19px; }
+/* 노드 높이를 정수(짝수)로 고정: 소수 높이면 연결선이 1px씩 어긋나 끊겨 보임 */
+.node { display: flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; user-select: none; line-height: 24px;
+  background: var(--card); color: var(--g800); border: 1px solid var(--g200); border-radius: 14px; padding: 11px 18px;
+  font-size: 15px; font-weight: 600; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s, background .15s, opacity .15s; }
+.node:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.08); }
+.node .cnt { font-size: 12px; font-weight: 600; color: var(--g500); background: var(--g100); border-radius: 7px; padding: 1px 7px; }
+.node.root { background: var(--g900); color: var(--bg); border-color: transparent; font-size: 16px; font-weight: 700; padding: 13px 22px; }
+.node.root .cnt { background: rgba(127,127,127,.3); color: inherit; }
+.node.cat { font-size: 16px; font-weight: 700; color: var(--g900); padding: 12px 20px; }
+.node.desc { background: var(--blue50); border-color: var(--blue100); color: var(--blue-d); }
+.node.desc .cnt { background: var(--blue100); color: var(--blue-d); }
+.node.sel { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 8px 20px rgba(49,130,246,.35); }
+.node.sel .cnt { background: rgba(255,255,255,.22); color: #fff; }
+.node.dim { opacity: .28; }
+.node.hit { box-shadow: 0 0 0 3px var(--blue100), var(--shadow); }
+.node.path { border-color: var(--blue); color: var(--blue); }
+.node.root.path { color: var(--bg); }
+.node.faded { opacity: .3; }
+.node.faded:hover { opacity: .8; }
+.fold { height: 22px; min-width: 22px; padding: 0 6px; border-radius: 11px;
+  border: 1px solid var(--g300); background: var(--card); color: var(--g600); font-size: 12px; font-weight: 700; line-height: 20px; }
+.fold:hover { border-color: var(--blue); color: var(--blue); }
+.fold.closed { background: var(--g800); border-color: var(--g800); color: var(--bg); padding: 0 8px; }
+
+/* 트리 조작 버튼 */
+.zoom .sep { width: 1px; background: var(--g200); margin: 6px 0; }
+.zoom button.on { color: var(--blue); }
+.zoom button.off { color: var(--g400); }
+/* 단계(depth)별 펼치기 */
+.depth { position: absolute; left: 20px; top: 20px; z-index: 2; display: flex; flex-direction: column; align-items: stretch;
+  background: var(--card); border: 1px solid var(--g200); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; gap: 2px; }
+.depth-label { font-size: 11.5px; font-weight: 600; color: var(--g500); text-align: center; padding: 2px 0 4px; }
+.depth button, .side-depth button { border: 0; background: none; color: var(--g700); border-radius: 8px; font-size: 13px; font-weight: 600; min-width: 34px; padding: 5px 8px; }
+.depth button:hover, .side-depth button:hover { background: var(--g100); }
+.depth button.on, .side-depth button.on { background: var(--blue50); color: var(--blue); }
+.side-depth { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 10px 8px 12px; align-items: center; }
+.side-depth .depth-label { padding: 0 6px 0 4px; }
+.side-depth button { min-width: 28px; padding: 3px 6px; font-size: 12.5px; }
+.sheet-handle { display: none; }
+.backdrop { display: none; }

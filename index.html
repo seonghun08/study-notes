@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공부 저장소</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+  :root {
+    color-scheme: light dark;
+    --blue: #3182F6; --blue-d: #1B64DA; --blue50: #E8F3FF; --blue100: #C9E2FF;
+    --red: #F04452; --red50: #FFEEEE;
+    --g900: #191F28; --g800: #333D4B; --g700: #4E5968; --g600: #6B7684; --g500: #8B95A1;
+    --g400: #B0B8C1; --g300: #D1D6DB; --g200: #E5E8EB; --g100: #F2F4F6; --g50: #F9FAFB;
+    --bg: #FFFFFF; --card: #FFFFFF; --canvas: #F2F4F6; --line: #C5CCD3;
+    --shadow: 0 1px 3px rgba(0,0,0,.04), 0 2px 8px rgba(0,0,0,.04);
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    /* IntelliJ Light */
+    --code-bg: #FFFFFF; --code-line: #E5E8EB; --c-text: #080808; --c-kw: #0033B3; --c-str: #067D17; --c-num: #1750EB;
+    --c-cmt: #8C8C8C; --c-ann: #9E880D; --c-field: #871094; --c-fn: #00627A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --blue50: #1A2B45; --blue100: #23426E; --red50: #3A1E22;
+      --g900: #F9FAFB; --g800: #E5E8EB; --g700: #C3C9D0; --g600: #9EA6AF; --g500: #7E8690;
+      --g400: #5E656D; --g300: #3D434A; --g200: #2C3036; --g100: #24272D; --g50: #1E2025;
+      --bg: #17171C; --card: #202027; --canvas: #101013; --line: #3D434A;
+      --shadow: 0 1px 3px rgba(0,0,0,.4);
+      /* IntelliJ Dark */
+      --code-bg: #1E1F22; --code-line: #2B2D30; --c-text: #BCBEC4; --c-kw: #CF8E6D; --c-str: #6AAB73; --c-num: #2AACB8;
+      --c-cmt: #7A7E85; --c-ann: #B3AE60; --c-field: #C77DBB; --c-fn: #56A8F5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.6; letter-spacing: -0.01em; color: var(--g900); background: var(--bg);
+    display: flex; flex-direction: column; -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; cursor: pointer; }
+  a { color: var(--blue); text-decoration: none; }
+
+  /* 버튼 */
+  .btn { border: 0; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 600; transition: background .15s, transform .1s; white-space: nowrap; }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { padding: 7px 13px; font-size: 13.5px; border-radius: 9px; }
+  .btn.xs { padding: 4px 10px; font-size: 12.5px; border-radius: 8px; }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .btn.primary:hover { background: var(--blue-d); }
+  .btn.gray { background: var(--g100); color: var(--g700); }
+  .btn.gray:hover { background: var(--g200); }
+  .icon-btn { width: 30px; height: 30px; flex-shrink: 0; border: 0; border-radius: 8px; background: none; color: var(--g500); font-size: 16px; line-height: 1; }
+  .icon-btn:hover { background: var(--g200); color: var(--g800); }
+
+  /* 상단바 */
+  .topbar { height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 24px; background: var(--bg); border-bottom: 1px solid var(--g200); }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; cursor: pointer; }
+  .search { flex: 1; max-width: 360px; position: relative; }
+  .search input { width: 100%; border: 0; outline: 0; background: var(--g100); color: var(--g900); border-radius: 12px; padding: 10px 14px 10px 38px; font: inherit; font-size: 14.5px; transition: box-shadow .15s; }
+  .search input:focus { box-shadow: 0 0 0 2px var(--blue); }
+  .search input::placeholder { color: var(--g500); }
+  .search::before { content: "⌕"; position: absolute; left: 13px; top: 50%; transform: translateY(-52%); font-size: 18px; color: var(--g500); }
+
+  /* 레이아웃, 모드 */
+  .layout { flex: 1; display: flex; min-height: 0; }
+  body.mode-overview .sidebar, body.mode-overview .resizer, body.mode-overview .reader, body.mode-overview #overview-btn { display: none; }
+  body.mode-read .canvas-box { display: none; }
+  body.side-collapsed .sidebar, body.side-collapsed .resizer { display: none; }
+  body:not(.side-collapsed) .expand { display: none; }
+
+  /* 개요 모드: 트리 다이어그램 */
+  .canvas-box { flex: 1; position: relative; min-width: 0; background: var(--canvas); }
+  #canvas { position: absolute; inset: 0; overflow: auto; cursor: grab; }
+  #canvas.grabbing { cursor: grabbing; user-select: none; }
+  .zoom { position: absolute; left: 20px; bottom: 20px; display: flex; background: var(--card); border-radius: 12px; box-shadow: var(--shadow); border: 1px solid var(--g200); overflow: hidden; z-index: 2; }
+  .zoom button { border: 0; background: none; color: var(--g700); padding: 7px 12px; font-size: 14px; font-weight: 600; min-width: 38px; }
+  .zoom button:hover { background: var(--g100); }
+  .canvas-hint { position: absolute; right: 20px; bottom: 24px; font-size: 13px; color: var(--g500); z-index: 2; }
+
+  /* 개요 모드: 옆에서 열리는 패널 */
+  .canvas-box { --peek-w: min(640px, 52vw); overflow: hidden; }
+  .peek { position: absolute; top: 0; right: 0; bottom: 0; width: var(--peek-w); z-index: 4; overflow-y: auto;
+    background: var(--bg); border-left: 1px solid var(--g200); box-shadow: -16px 0 40px rgba(0,0,0,.08);
+    transform: translateX(102%); visibility: hidden;
+    transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s linear .32s; }
+  .peek.open { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+  .peek .reader-head-inner, .peek .reader-body { padding-left: 28px; padding-right: 28px; }
+  .peek .reader-head-inner .btn { flex-shrink: 0; }
+  .tree { transition: padding-right .32s cubic-bezier(.2,.8,.2,1); }
+  .canvas-box.peeking .tree { padding-right: calc(var(--peek-w) + 64px); }
+  .canvas-box.peeking .canvas-hint { display: none; }
+  .peek-resizer { position: absolute; top: 0; bottom: 0; right: calc(var(--peek-w) - 5px); width: 10px; z-index: 5; cursor: col-resize; display: none; }
+  .peek-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background .15s; }
+  .peek-resizer:hover::after, .peek-resizer.active::after { background: var(--blue); }
+  .canvas-box.peeking .peek-resizer { display: block; }
+  .canvas-box.resizing .tree, .canvas-box.resizing .peek { transition: none; }
+  .canvas-box.resizing { cursor: col-resize; user-select: none; }
+  .close { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; border: 0; background: var(--g100); color: var(--g600); font-size: 14px; }
+  .close:hover { background: var(--g200); color: var(--g800); }
+
+  .tree { width: max-content; min-width: 100%; padding: 48px 64px 140px; }
+  .tree ul { display: flex; justify-content: center; position: relative; margin: 0; padding: 30px 0 0; }
+  .tree > ul { padding-top: 0; }
+  .tree li { list-style: none; position: relative; padding: 30px 8px 0; display: flex; flex-direction: column; align-items: center; }
+  .tree li::before, .tree li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 30px; border-top: 2px solid var(--line); }
+  .tree li::after { right: auto; left: 50%; border-left: 2px solid var(--line); }
+  .tree li:only-child::before, .tree li:only-child::after { display: none; }
+  .tree li:only-child { padding-top: 0; }
+  .tree li:first-child::before, .tree li:last-child::after { border: 0 none; }
+  .tree li:last-child::before { border-right: 2px solid var(--line); border-radius: 0 12px 0 0; }
+  .tree li:first-child::after { border-radius: 12px 0 0 0; }
+  .tree ul ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 30px; border-left: 2px solid var(--line); }
+  .tree > ul > li { padding-top: 0; }
+  .tree > ul > li::before, .tree > ul > li::after { display: none; }
+
+  .node-box { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .node { display: flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; user-select: none;
+    background: var(--card); color: var(--g800); border: 1px solid var(--g200); border-radius: 14px; padding: 11px 18px;
+    font-size: 15px; font-weight: 600; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s, background .15s, opacity .15s; }
+  .node:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.08); }
+  .node .cnt { font-size: 12px; font-weight: 600; color: var(--g500); background: var(--g100); border-radius: 7px; padding: 1px 7px; }
+  .node.root { background: var(--g900); color: var(--bg); border-color: transparent; font-size: 16px; font-weight: 700; padding: 13px 22px; }
+  .node.root .cnt { background: rgba(127,127,127,.3); color: inherit; }
+  .node.cat { font-size: 16px; font-weight: 700; color: var(--g900); padding: 12px 20px; }
+  .node.desc { background: var(--blue50); border-color: var(--blue100); color: var(--blue-d); }
+  .node.desc .cnt { background: var(--blue100); color: var(--blue-d); }
+  .node.sel { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 8px 20px rgba(49,130,246,.35); }
+  .node.sel .cnt { background: rgba(255,255,255,.22); color: #fff; }
+  .node.dim { opacity: .28; }
+  .node.hit { box-shadow: 0 0 0 3px var(--blue100), var(--shadow); }
+  .fold { position: absolute; bottom: -11px; z-index: 1; height: 22px; min-width: 22px; padding: 0 6px; border-radius: 11px;
+    border: 1px solid var(--g300); background: var(--card); color: var(--g600); font-size: 12px; font-weight: 700; line-height: 20px; }
+  .fold:hover { border-color: var(--blue); color: var(--blue); }
+  .fold.closed { background: var(--g800); border-color: var(--g800); color: var(--bg); padding: 0 8px; }
+
+  /* 읽기 모드: 목차(사이드바) */
+  .sidebar { width: var(--side-w, 280px); flex-shrink: 0; background: var(--g50); border-right: 1px solid var(--g200); display: flex; flex-direction: column; min-width: 0; }
+  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px 18px; font-size: 13px; font-weight: 600; color: var(--g500); }
+  #side-tree { flex: 1; overflow-y: auto; padding: 0 8px 32px; }
+  #side-tree ul { list-style: none; margin: 0; padding: 0; }
+  .srow { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 9px; cursor: pointer; user-select: none;
+    color: var(--g700); font-size: 14.5px; font-weight: 500; white-space: nowrap; transition: background .1s; }
+  .srow:hover { background: var(--g100); }
+  .srow .caret { width: 18px; height: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 5px; color: var(--g400); font-size: 10px; }
+  .srow .caret[data-fold]:hover { background: var(--g200); color: var(--g700); }
+  .srow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .srow .cnt { font-size: 12px; color: var(--g400); font-weight: 500; }
+  .srow.root { font-weight: 700; color: var(--g900); margin-bottom: 2px; }
+  .srow.desc { color: var(--blue-d); }
+  .srow.active { background: var(--blue50); color: var(--blue); font-weight: 700; }
+  .srow.active .cnt { color: var(--blue); }
+  .srow.hit .t { text-decoration: underline 2px var(--blue100); text-underline-offset: 3px; }
+  @media (prefers-color-scheme: dark) { .srow.desc, .node.desc, .node.desc .cnt { color: #8EC1FF; } }
+  .resizer { width: 7px; margin: 0 -3px; position: relative; z-index: 5; flex-shrink: 0; cursor: col-resize; transition: background .15s; }
+  .resizer:hover, .resizer.active { background: var(--blue100); }
+  body.resizing { cursor: col-resize; user-select: none; }
+
+  /* 읽기 모드: 본문 */
+  .reader { flex: 1; min-width: 0; overflow-y: auto; background: var(--bg); }
+  .reader-head { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+  .reader-head-inner, .reader-body { max-width: 840px; margin: 0 auto; padding-left: 40px; padding-right: 40px; }
+  .reader-head-inner { display: flex; align-items: center; gap: 8px; padding-top: 14px; padding-bottom: 10px; }
+  .reader-body { padding-top: 4px; padding-bottom: 120px; }
+  .crumbs { flex: 1; font-size: 14px; color: var(--g500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumbs a { color: var(--g500); } .crumbs a:hover { color: var(--blue); }
+  .reader h1, .peek h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.35; margin: 0 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { background: var(--g100); color: var(--g600); font-size: 13px; font-weight: 500; border-radius: 8px; padding: 3px 9px; }
+  .date { font-size: 13px; color: var(--g500); margin-right: 4px; }
+  .toc { background: var(--g50); border-radius: 18px; padding: 16px 18px; margin: 20px 0 8px; }
+  .toc-label { font-size: 13px; font-weight: 600; color: var(--g600); margin-bottom: 8px; }
+  .toc-item { display: block; padding: 5px 10px; border-radius: 8px; color: var(--g800); font-size: 14.5px; font-weight: 500; cursor: pointer; }
+  .toc-item:hover { background: var(--blue50); color: var(--blue); }
+  .toc-item .dot { color: var(--g400); margin-right: 6px; }
+
+  /* 본문 마크다운 */
+  .md { color: var(--g800); font-size: 16px; line-height: 1.8; }
+  .md > :first-child { margin-top: 12px; }
+  .md h3 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--g900); margin: 32px 0 8px; }
+  .md h4 { font-size: 17px; font-weight: 700; color: var(--g900); margin: 22px 0 6px; }
+  .md p { margin: 8px 0; }
+  .md ul, .md ol { padding-left: 22px; margin: 8px 0; }
+  .md li { margin: 3px 0; }
+  .md li::marker { color: var(--g400); }
+  .md strong { color: var(--g900); font-weight: 700; }
+  .md :not(pre) > code { font-family: var(--mono); font-size: .86em; background: var(--g100); color: var(--g800); padding: 2px 6px; border-radius: 6px; }
+  .md blockquote { background: var(--blue50); border-radius: 14px; padding: 12px 18px; margin: 16px 0; color: var(--g800); }
+  .md blockquote p { margin: 4px 0; }
+  .md table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--g200); border-radius: 14px; overflow: hidden; font-size: 14.5px; margin: 14px 0; line-height: 1.55; }
+  .md th { background: var(--g50); color: var(--g600); font-weight: 600; }
+  .md th, .md td { padding: 10px 12px; text-align: left; vertical-align: top; }
+  .md tr + tr td, .md tr + tr th { border-top: 1px solid var(--g200); }
+  .md td + td, .md th + th { border-left: 1px solid var(--g200); }
+  .md .broken { color: var(--red); text-decoration: line-through; }
+
+  /* 코드 블록 (IntelliJ 테마) */
+  .code { margin: 14px 0; border-radius: 14px; border: 1px solid var(--code-line); background: var(--code-bg); overflow: hidden; }
+  .code-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px 0 16px; font-family: var(--mono); font-size: 11.5px; color: var(--c-cmt); min-height: 26px; }
+  .copy { border: 0; background: none; color: var(--c-cmt); font-size: 12px; padding: 3px 8px; border-radius: 6px; opacity: 0; transition: opacity .15s; }
+  .code:hover .copy { opacity: 1; }
+  .copy:hover { background: var(--code-line); color: var(--c-text); }
+  .code pre { margin: 0; padding: 4px 18px 16px; overflow-x: auto; }
+  .code code { font-family: var(--mono); font-size: 13.5px; line-height: 1.65; color: var(--c-text); font-variant-ligatures: none; }
+  .code .k { color: var(--c-kw); }
+  .code .s { color: var(--c-str); }
+  .code .n { color: var(--c-num); }
+  .code .c { color: var(--c-cmt); font-style: italic; }
+  .code .a { color: var(--c-ann); }
+  .code .f { color: var(--c-field); }
+  .code .m { color: var(--c-fn); }
+
+  /* 하위 개념 섹션 */
+  .sec { margin-top: 20px; border-radius: 22px; padding: 22px 24px 12px; background: var(--g50); scroll-margin-top: 64px; }
+  .sec .sec { background: var(--card); border: 1px solid var(--g200); }
+  .sec .sec .sec { background: var(--g50); border: 0; }
+  .sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sec-badge { font-size: 12px; font-weight: 600; color: var(--blue); background: var(--blue50); border-radius: 6px; padding: 2px 8px; }
+  .sec-title { border: 0; background: none; padding: 0; color: var(--g900); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; text-align: left; }
+  .sec .sec .sec-title { font-size: 19px; }
+  .sec-title:hover { color: var(--blue); }
+  .sec > .chips { margin-top: 6px; }
+  .sec .md h3 { font-size: 18px; margin-top: 22px; }
+  .sec .md h4 { font-size: 16px; }
+
+  /* 토스트 */
+  #toast { position: fixed; left: 50%; bottom: 32px; z-index: 100; transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+    background: rgba(25,31,40,.94); color: #fff; padding: 13px 20px; border-radius: 14px; font-size: 14.5px; font-weight: 500; transition: opacity .2s, transform .2s; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body class="mode-overview">
+<header class="topbar">
+  <div class="brand" id="brand" title="전체 구조 보기">📚 공부 저장소</div>
+  <button class="btn gray sm" id="overview-btn" title="전체 구조 보기 (Esc)">전체 구조</button>
+  <div class="search"><input id="search" type="search" placeholder="개념 검색 (Enter로 이동)"></div>
+</header>
+<div class="layout">
+  <div class="canvas-box">
+    <div id="canvas"><div class="tree" id="tree"></div></div>
+    <div class="zoom"><button data-zoom="-" title="축소">−</button><button data-zoom="reset" id="zoom-label" title="100%로">100%</button><button data-zoom="+" title="확대">+</button></div>
+    <div class="canvas-hint">개념을 누르면 옆에서 열리고, 더블클릭하면 전체 화면으로 봐요</div>
+    <div class="peek-resizer" id="peek-resizer" title="드래그해서 폭 조절, 더블클릭하면 기본 폭"></div>
+    <aside class="peek" id="peek"></aside>
+  </div>
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head"><span>목차</span><button class="icon-btn" id="side-fold" title="목차 접기 (Ctrl+\)">«</button></div>
+    <nav id="side-tree"></nav>
+  </aside>
+  <div class="resizer" id="resizer" title="드래그해서 폭 조절, 더블클릭하면 기본 폭"></div>
+  <main class="reader" id="reader"></main>
+</div>
+<div id="toast"></div>
+
+<!--
+  ===================== 노트 작성 규칙 =====================
+  - 노트 하나 = <script type="text/markdown"> 블록 하나
+  - data-id     : 영문 소문자-하이픈, 고유값 (URL #id, [[id]] 링크에 사용)
+  - data-parent : 부모 노트 id (없으면 최상위 분류)
+  - data-title  : 트리에 표시될 제목
+  - data-date   : 작성/수정일, data-tags : 쉼표 구분 (선택)
+  - 형제 순서 = 이 파일에 적힌 순서
+  - 본문 문법 : ## 소제목, - 목록(2칸 들여쓰기 중첩), ```java 코드 ``` (java는 색상 강조), > 콜아웃, | 표 |,
+                **굵게**, `코드`, [[노트id]] 또는 [[노트id|표시텍스트]] 로 다른 노트 링크
+  ==========================================================
+-->
+<!-- NOTES:START -->
+
+<script type="text/markdown" data-id="cs" data-title="CS (Computer Science)" data-date="2026-12-13">
+> **모든 기술의 바탕이 되는 컴퓨터 기본 원리.**
+
+정리 예정: 운영체제, 네트워크(HTTP, HTTPS), 자료구조
+</script>
+
+<script type="text/markdown" data-id="java" data-title="Language (Java)" data-date="2026-12-13">
+> **Java 언어와 JVM이 제공하는 기능.**
+
+정리 예정: JVM, GC, 스레드
+</script>
+
+<script type="text/markdown" data-id="concurrency" data-parent="java" data-title="동시성 처리" data-date="2026-12-13" data-tags="동시성">
+> **여러 스레드나 서버가 같은 자원에 동시에 접근할 때 결과가 꼬이지 않게 하는 것.**
+
+| | 단일 인스턴스 | 다중 인스턴스 |
+| --- | --- | --- |
+| 상황 | 서버 1대, 여러 스레드 | 서버(WAS) 여러 대 |
+| 락 위치 | JVM 메모리 | 서버 밖 공유 지점 (DB, Redis) |
+| 노트 | [[single-instance-concurrency]] | 정리 예정 ([[architecture]]) |
+</script>
+
+<script type="text/markdown" data-id="single-instance-concurrency" data-parent="concurrency" data-title="단일 인스턴스 동시성 처리" data-date="2026-12-12" data-tags="동시성,락">
+> **JVM 하나 안에서 여러 스레드가 공유 자원에 동시에 접근할 때 생기는 문제를 막는 방법.**
+
+## 먼저 던질 질문
+
+> 보호하려는 공유 자원이 **JVM 메모리뿐**인가, **DB 같은 외부 자원의 정합성까지** 포함하는가?
+
+- **JVM 내부 자원만** (메모리의 객체, 컬렉션, 카운터 등) → 아래 도구로 해결
+  - 상호 배제 → [[mutex]] ([[synchronized]], [[reentrant-lock]])
+  - 읽기가 많은 자원 → [[reentrant-rw-lock]]
+  - 동시 접근 수 제한 → [[semaphore]]
+  - 값 변경이 다른 스레드에 보이게 → [[volatile]]
+  - 락 없이 단일 변수를 원자적으로 갱신 → [[atomic]] (카운터 경합이 심하면 [[long-adder]])
+  - 컬렉션 공유 → [[concurrent-collections]]
+  - 스레드 생성과 실행 관리 → [[executor-service]] (보호 도구가 아니라 실행 도구)
+  - 락을 여러 개 쓸 때 → [[deadlock]] 주의
+- **DB 정합성까지** → JVM 락만으로는 부족
+
+> 보완: `@Transactional` 메서드에 `synchronized`를 걸면 **락이 풀린 뒤에 커밋**되므로, 그 사이에 다른 스레드가 커밋 전 데이터를 읽을 수 있다. 또 서버가 여러 대가 되면 JVM 락은 의미가 없어진다. 이때는 DB 락(비관적/낙관적)이나 분산 락을 고려한다. (추후 별도 노트로)
+
+## 도구 한눈에 비교
+
+| 도구 | 목적 | 동시 접근 | 소유권 | 원자성 | 가시성 |
+| --- | --- | --- | --- | --- | --- |
+| synchronized | 임계 영역 보호 | 1 | O | O | O |
+| ReentrantLock | 임계 영역 보호 (세밀한 제어) | 1 | O | O | O |
+| ReentrantReadWriteLock | 읽기 많은 자원 보호 | 읽기 N / 쓰기 1 | O | O | O |
+| Semaphore | 동시 접근 수 제한 | N | X | - | - |
+| volatile | 변수 가시성 | 제한 없음 | - | X | O |
+| Atomic 클래스 | 락 없이 단일 변수 갱신 (CAS) | 제한 없음 | - | O | O |
+
+## 컬렉션 선택
+
+| 상황 | 선택 |
+| --- | --- |
+| Map, Set 공유 | [[concurrent-hash-map]], `newKeySet()` |
+| 읽기 많고 쓰기 드문 List | [[copy-on-write-array-list]] |
+| 스레드 간 작업 전달 | [[blocking-queue]] |
+| 기존 컬렉션을 급히 감쌀 때 | [[synchronized-collections]] (경합 심함) |
+</script>
+
+<script type="text/markdown" data-id="sync-keywords" data-parent="single-instance-concurrency" data-title="동기화 키워드" data-tags="동시성">
+`java.util.concurrent` 같은 라이브러리가 아니라 **자바 언어(JVM) 자체가 제공하는** 동시성 기능.
+
+- [[synchronized]]: 모니터 락 기반 상호 배제 (암묵적 [[mutex]])
+- [[volatile]]: 변수의 가시성 보장
+</script>
+
+<script type="text/markdown" data-id="juc" data-parent="single-instance-concurrency" data-title="java.util.concurrent" data-tags="동시성">
+**동시성 도구 모음** 패키지 (Java 5+). 언어 키워드([[sync-keywords]])보다 세밀한 제어를 제공한다.
+
+| 분류 | 대표 클래스 |
+| --- | --- |
+| 락 (뮤텍스) | `ReentrantLock`, `ReentrantReadWriteLock` |
+| 동시 접근 수 제한 | `Semaphore` |
+| 락 없는 원자 연산 | `AtomicInteger`, `AtomicLong`, `LongAdder` |
+| 동시성 컬렉션 | `ConcurrentHashMap`, `CopyOnWriteArrayList`, `BlockingQueue` |
+| 스레드 실행과 관리 | `ExecutorService`, `CompletableFuture` |
+</script>
+
+<script type="text/markdown" data-id="mutex" data-parent="juc" data-title="뮤텍스 (Mutex)" data-date="2026-12-12" data-tags="락">
+> **Mutual Exclusion. 한 번에 한 스레드만 임계 영역에 들어가게 하는 락.**
+
+- 나머지 스레드는 락이 풀릴 때까지 대기
+- 락을 **획득한 스레드만 해제** 가능 (소유권) → [[semaphore]]와의 핵심 차이
+
+## 자바에서의 구현
+
+- [[reentrant-lock]]: 명시적 락 (`java.util.concurrent.locks.Lock` 구현체)
+- [[synchronized]]: 언어 키워드, 암묵적 락 (JVM 모니터)
+</script>
+
+<script type="text/markdown" data-id="synchronized" data-parent="sync-keywords" data-title="synchronized" data-date="2026-12-12" data-tags="락,암묵적 락">
+## 동작 방식
+
+- 자바의 **모든 객체는 모니터 락**을 가진다.
+- `synchronized`는 임계 영역을 만들고, 들어가려면 그 객체의 락을 얻어야 한다.
+- 락을 쥔 스레드가 있으면, 풀릴 때까지 다음 스레드는 대기(BLOCKED)한다.
+- 블록을 벗어나면 예외가 나도 **자동으로 해제**된다.
+
+```java
+// 메서드 전체: this(인스턴스) 또는 Class 객체(static)의 락
+public synchronized void increase() { count++; }
+
+// 블록 단위: 필요한 부분만, 락 객체 지정
+private final Object lock = new Object();
+public void increase() {
+    synchronized (lock) { count++; }
+}
+```
+
+## 한계
+
+- **타임아웃이 없다** → 락을 못 얻은 스레드는 무한 대기할 수 있다.
+- 대기 중 **인터럽트 불가**
+- **공정성(순서)** 설정 불가
+- 대기 조건을 하나(`wait/notify`)만 가질 수 있다.
+
+> 보완: synchronized도 **재진입 가능**(같은 스레드가 다시 진입 가능)하고, 진입/탈출 시 **가시성도 보장**한다. 한계가 문제될 때 [[reentrant-lock]]을 쓴다.
+</script>
+
+<script type="text/markdown" data-id="reentrant-lock" data-parent="mutex" data-title="ReentrantLock" data-date="2026-12-12" data-tags="락,명시적 락,AQS">
+## 개념
+
+[[synchronized]]와 같은 상호 배제 기능 + **더 세밀한 제어**.
+
+| 기능 | 메서드 |
+| --- | --- |
+| 타임아웃 | `tryLock(1, TimeUnit.SECONDS)` |
+| 인터럽트 | `lockInterruptibly()` |
+| 공정성(순서) | `new ReentrantLock(true)` |
+| 대기 조건 여러 개 | `newCondition()` → `await()/signal()` |
+
+```java
+private final ReentrantLock lock = new ReentrantLock();
+
+public boolean increase() throws InterruptedException {
+    if (!lock.tryLock(1, TimeUnit.SECONDS)) return false; // 1초 안에 못 얻으면 포기
+    try {
+        count++;
+        return true;
+    } finally {
+        lock.unlock(); // 명시적 락: 반드시 finally에서 해제
+    }
+}
+```
+
+## 내부 동작: AQS
+
+`AbstractQueuedSynchronizer` 기반으로 **CAS + 대기 큐**로 동작한다.
+
+- `int state` 하나로 락 상태 관리 (0 = 비어 있음, 1 이상 = 보유 중, 재진입 시 증가)
+- 락 획득 시 `state`를 **CAS로 0 → 1** 변경 시도
+- 실패하면 스레드를 **FIFO 대기 큐**(CLH 큐 변형)에 넣고 `LockSupport.park()`로 재움
+- 해제 시 `state`를 줄이고, 0이 되면 큐의 다음 스레드를 `unpark()`로 깨움
+
+> 보완: **비공정(기본값)** 모드에서는 새로 온 스레드가 큐를 무시하고 바로 CAS를 시도할 수 있다(새치기). 처리량은 좋지만 순서는 보장되지 않는다. **공정** 모드는 큐에 대기자가 있으면 줄을 선다.
+</script>
+
+<script type="text/markdown" data-id="reentrant-rw-lock" data-parent="reentrant-lock" data-title="ReentrantReadWriteLock" data-date="2026-12-12" data-tags="락">
+## 개념
+
+- **쓰기는 단독**, **읽기는 여러 스레드가 동시에** 가능
+- 읽기 락이 잡혀 있으면 쓰기는 대기, 쓰기 락이 잡혀 있으면 읽기도 대기
+- 읽기가 압도적으로 많은 자원(캐시 등)에 유리
+
+```java
+private final ReentrantReadWriteLock rw = new ReentrantReadWriteLock();
+
+public Data read() {
+    rw.readLock().lock();
+    try { return data; } finally { rw.readLock().unlock(); }
+}
+
+public void write(Data d) {
+    rw.writeLock().lock();
+    try { data = d; } finally { rw.writeLock().unlock(); }
+}
+```
+</script>
+
+<script type="text/markdown" data-id="semaphore" data-parent="juc" data-title="세마포어 (Semaphore)" data-date="2026-12-12" data-tags="동시성 제한">
+## 개념
+
+**동시에 접근하는 수를 제한**하는 것이 목적.
+
+- 공유 자원에 동시에 접근하는 스레드 수를 **N개로 제한**
+- 예: 커넥션 풀, 외부 API 동시 호출 수 제한
+
+```java
+private final Semaphore semaphore = new Semaphore(3); // 동시에 3개까지
+
+public void call() throws InterruptedException {
+    semaphore.acquire();     // 허가 1개 획득 (없으면 대기)
+    try {
+        externalApi.request();
+    } finally {
+        semaphore.release(); // 허가 반납
+    }
+}
+```
+
+## 뮤텍스와의 차이: 소유권
+
+| | [[mutex]] | 세마포어 |
+| --- | --- | --- |
+| 동시 접근 | 1 | N |
+| 해제 | 락을 획득한 스레드만 | **아무 스레드나** 가능 |
+
+> 보완: 허가 1개짜리 세마포어(이진 세마포어)도 뮤텍스와 같지 않다. 소유권과 재진입이 없다. 또 자바 `Semaphore`는 `acquire` 없이 `release`해도 오류 없이 **허가 수가 늘어나므로** 반드시 `finally`에서 짝을 맞춘다.
+</script>
+
+<script type="text/markdown" data-id="volatile" data-parent="sync-keywords" data-title="volatile" data-date="2026-12-12" data-tags="가시성,JMM">
+## 개념
+
+- 한 스레드가 변경한 변수 값을 **다른 스레드가 볼 수 있도록 보장** (가시성)
+- 해당 변수 앞뒤의 **메모리 재정렬을 방지**
+
+흔히 "CPU 캐시가 아닌 메인 메모리를 직접 읽고 쓴다"고 설명한다.
+
+> 보완: 이 설명은 이해를 돕는 비유다. 정확히는 JMM(Java Memory Model) 규칙으로, **volatile 쓰기는 이후의 같은 변수 읽기보다 먼저 일어난(happens-before) 것으로 보장**된다. 그래서 쓰기 전에 한 작업도 읽는 쪽에서 보인다.
+
+## 주의: 원자성은 보장하지 않는다
+
+```java
+private volatile int count = 0;
+count++; // 읽기 → 더하기 → 쓰기 3단계. 여러 스레드면 값이 유실된다
+```
+
+- 복합 연산은 [[synchronized]]나 [[atomic]] 사용
+- volatile이 맞는 곳: **한 스레드가 쓰고 여럿이 읽는** 플래그
+
+```java
+private volatile boolean running = true;
+public void stop() { running = false; }      // 다른 스레드에서 호출
+public void run() { while (running) { /* 작업 */ } }
+```
+</script>
+
+<script type="text/markdown" data-id="atomic" data-parent="juc" data-title="Atomic 클래스 (CAS)" data-date="2026-12-13" data-tags="락 없음,CAS">
+> **CAS로 락 없이 변수 하나를 안전하게 바꾸는 클래스.**
+
+- 내부 값이 volatile → **가시성 + 원자성** 둘 다 보장
+- `volatile count++`은 깨지지만 `incrementAndGet()`은 안전 ([[volatile]])
+- 원자적인 건 **변수 하나**뿐 → 여러 변수를 함께 바꾸려면 락
+
+## 락 vs CAS
+
+| | 락 | CAS |
+| --- | --- | --- |
+| 방식 | 비관적: 먼저 막고 작업 | 낙관적: 일단 시도, 실패하면 재시도 |
+| 유리할 때 | 충돌 많음, 여러 변수 | 충돌 적음, 변수 하나 |
+</script>
+
+<script type="text/markdown" data-id="cas" data-parent="atomic" data-title="CAS" data-date="2026-12-13" data-tags="CAS">
+> **현재 값이 예상 값과 같을 때만 바꾸는 원자적 연산.**
+
+- 같으면 변경(성공), 다르면 그대로(실패) → 실패하면 **다시 읽고 재시도**
+
+```java
+int prev;
+do {
+    prev = count.get();
+} while (!count.compareAndSet(prev, prev + 1)); // 실패하면 재시도
+```
+
+- 왜 원자적? CPU 명령 하나(`lock cmpxchg`)로 실행
+- 락도 CAS 위에 있다: [[reentrant-lock]]의 AQS가 CAS로 `state` 변경
+</script>
+
+<script type="text/markdown" data-id="aba" data-parent="atomic" data-title="ABA 문제" data-date="2026-12-13" data-tags="CAS,ABA">
+> **값이 A → B → A로 바뀌면, CAS는 바뀐 줄 모르고 성공해 버리는 문제.**
+
+## 예시: 스택 (위 → 아래 A → B → C)
+
+| 순서 | 스레드 1 | 스레드 2 | 스택 상태 |
+| --- | --- | --- | --- |
+| 1 | | 최상단 A, 다음 노드 B를 읽어 둠 | A → B → C |
+| 2 | A 삭제 | | B → C |
+| 3 | B 삭제 | | C |
+| 4 | A 삽입 | | A → C |
+| 5 | | 최상단이 여전히 A → **CAS 성공**, 미리 읽어 둔 B를 최상단으로 설정 | B → C |
+
+→ **제거된 B가 다시 연결**되고 A는 사라진다.
+
+## 해결: AtomicStampedReference
+
+- 값 + **버전(stamp)**을 함께 비교 → A로 돌아와도 버전이 달라 실패
+- DB **낙관적 락(version 컬럼)**과 같은 원리
+</script>
+
+<script type="text/markdown" data-id="long-adder" data-parent="atomic" data-title="LongAdder" data-date="2026-12-13" data-tags="CAS,카운터">
+> **여러 칸에 나눠 더하고 읽을 때 합쳐서, CAS 충돌을 줄인 카운터.**
+
+- 경합이 심하면 AtomicLong은 CAS 실패와 재시도 반복 → CPU 낭비
+- 쓰기 많고 읽기 적은 카운터(조회수 등)에 사용
+
+## 장점
+- 경합이 심할 때 **쓰기가 빠름** (칸마다 따로 CAS → 충돌 분산)
+
+## 단점
+- **읽기가 느림**: `sum()`이 모든 칸을 합산
+- `sum()`은 **정확한 순간값을 보장하지 않음** (합산 중에도 값이 바뀜)
+- 칸 배열만큼 **메모리를 더 씀**
+- `compareAndSet` 같은 **조건부 연산 불가** → 단순 합계, 카운터 전용
+</script>
+
+<script type="text/markdown" data-id="concurrent-collections" data-parent="juc" data-title="동시성 컬렉션" data-tags="컬렉션">
+> **여러 스레드가 동시에 써도 안전한 컬렉션.**
+
+- [[concurrent-hash-map]]
+- [[copy-on-write-array-list]]
+- [[blocking-queue]]
+- [[synchronized-collections]]
+</script>
+
+<script type="text/markdown" data-id="concurrent-hash-map" data-parent="concurrent-collections" data-title="ConcurrentHashMap" data-date="2026-12-13" data-tags="컬렉션,CAS">
+> **여러 스레드가 동시에 읽고 써도 안전한 HashMap.**
+
+- Map 전체가 아니라 **버킷 단위**로 작업 → 불필요한 경합 감소 (버킷: 내부 배열의 한 칸)
+- 동시성 제어 = [[cas]] + [[synchronized]] + [[volatile]]
+  - 빈 버킷에 넣기 → CAS
+  - 이미 값이 있는 버킷 → 그 버킷만 synchronized
+  - 읽기 → volatile (락 없이)
+- **null 키와 값 불가** (HashMap은 허용)
+
+## 주의: 연산을 조합하면 원자성 X
+
+```java
+map.put("count", map.get("count") + 1); // get과 put 사이에 다른 스레드가 끼어듦
+```
+
+| 스레드 | 읽기 | 쓰기 |
+| --- | --- | --- |
+| A | 10 | 11 |
+| B | 10 | 11 |
+
+→ 예상 12, 실제 11 (**증가 유실**)
+
+## 해결: compute()
+
+키 하나의 **읽기 → 계산 → 갱신을 원자적으로** 처리.
+
+```java
+map.compute("count", (key, value) -> value == null ? 1 : value + 1);
+map.merge("count", 1, Integer::sum); // 같은 동작, 더 짧게
+```
+
+- 람다는 **짧게**: 실행 중 그 버킷이 잠겨 다른 스레드가 대기
+
+## 단점
+- CAS와 락 오버헤드 → 단일 스레드에서는 HashMap보다 느림
+- 같은 버킷에 경합이 몰리면 더 느려짐
+</script>
+
+<script type="text/markdown" data-id="copy-on-write-array-list" data-parent="concurrent-collections" data-title="CopyOnWriteArrayList" data-date="2026-12-13" data-tags="컬렉션">
+> **쓸 때마다 배열을 복사해서 교체하는, 읽기에 유리한 List.**
+
+- 읽기: 락 없이 현재 배열을 그대로 읽음
+- 쓰기: 락 → 새 배열에 복사 후 수정 → 내부 참조 교체
+- 순회: 시작 시점의 배열(**스냅샷**)을 끝까지 사용 → 중간에 바뀌어도 이전 값으로 진행, `ConcurrentModificationException` 없음
+
+## 장점
+- 읽기가 많을 때 빠름 (락 없음)
+
+## 단점
+- 쓸 때마다 배열 전체 복사 → **메모리 추가 사용** (ArrayList는 기존 배열을 수정)
+- 순회 중 변경된 내용은 보이지 않음
+
+→ 읽기 많고 쓰기 드문 곳에 사용 (이벤트 리스너 목록 등)
+</script>
+
+<script type="text/markdown" data-id="blocking-queue" data-parent="concurrent-collections" data-title="BlockingQueue" data-date="2026-12-13" data-tags="컬렉션,Producer-Consumer">
+> **가득 차면 넣는 스레드를, 비어 있으면 꺼내는 스레드를 대기시키는 Queue.**
+
+- 스레드 간 데이터 전달을 안전하게 처리 (유실 방지)
+- 단, 메모리 기반 → 프로세스가 죽으면 유실
+
+## 메서드
+
+| | 넣기 (가득 찼을 때) | 꺼내기 (비었을 때) |
+| --- | --- | --- |
+| 대기 | `put()`: 공간이 생길 때까지 | `take()`: 데이터가 들어올 때까지 |
+| 즉시 반환 | `offer()`: false | `poll()`: null |
+| 정해진 시간만 대기 | `offer(e, 1, SECONDS)` | `poll(1, SECONDS)` |
+
+## 구현체
+
+| | 크기 | 주의 |
+| --- | --- | --- |
+| `ArrayBlockingQueue` | 고정 (생성 시 지정) | |
+| `LinkedBlockingQueue` | 지정 안 하면 사실상 무한 (`Integer.MAX_VALUE`) | `put()`이 대기하지 않고 계속 쌓여 **메모리 부족** 위험 |
+
+## 사용처
+- Producer-Consumer 패턴
+- 비동기 작업 처리
+- 스레드 풀의 작업 대기열 ([[executor-service]])
+</script>
+
+<script type="text/markdown" data-id="synchronized-collections" data-parent="concurrent-collections" data-title="Collections.synchronizedX()" data-date="2026-12-13" data-tags="컬렉션,synchronized">
+> **기존 컬렉션의 모든 메서드를 락 하나(synchronized)로 감싸는 래퍼.**
+
+- 전체에 락 하나 → 읽기도 락, 경합이 심함
+- 순회는 보호되지 않음 → 직접 감싸야 함 (안 하면 `ConcurrentModificationException`)
+
+```java
+List<String> list = Collections.synchronizedList(new ArrayList<>());
+synchronized (list) { // 순회할 때는 직접 잠금
+    for (String s : list) { }
+}
+```
+
+## 동시성 컬렉션과 비교
+
+### Map, Set: 락 범위가 다르다
+
+| | `synchronizedMap`, `synchronizedSet` | [[concurrent-hash-map]], `newKeySet()` |
+| --- | --- | --- |
+| 락 범위 | 전체 | **버킷** |
+| 읽기 | 락 | **락 없음** |
+| 순회 | 직접 잠가야 함 (안 하면 CME) | 잠금 불필요 |
+| null | 허용 | 불가 |
+
+→ 대부분 오른쪽
+
+### List: 읽기가 락을 거치느냐가 다르다
+
+| | `synchronizedList` | [[copy-on-write-array-list]] |
+| --- | --- | --- |
+| 쓰기 | 전체 락 | 전체 락 + **배열 복사** |
+| 읽기 | 락 | **락 없음** |
+| 순회 | 직접 잠가야 함 (안 하면 CME) | 스냅샷 |
+| 유리할 때 | 쓰기가 많을 때 | 읽기와 순회가 많을 때 |
+
+- CME: `ConcurrentModificationException`
+</script>
+
+<script type="text/markdown" data-id="executor-service" data-parent="juc" data-title="ExecutorService" data-date="2026-12-13" data-tags="스레드 풀">
+> **스레드를 직접 만들고 관리하지 않고, 스레드 풀에 작업을 제출해 실행하도록 추상화한 인터페이스.**
+
+- 스레드 재사용 → 생성 비용, 관리 부담 감소
+- 단, 풀 설정이 중요하고 종료와 예외 처리는 직접 챙겨야 함
+
+## 작업 제출
+
+| | 반환 | 예외 |
+| --- | --- | --- |
+| `execute(Runnable)` | 없음 | 워커 스레드에서 바로 터짐 |
+| `submit(Runnable 또는 Callable)` | `Future` | Future에 담김 → `get()` 전까지 **안 보임** |
+
+```java
+Future<Integer> f = executor.submit(() -> 1 / 0); // 아무 일 없음
+f.get(); // 여기서 ExecutionException
+```
+
+## 종료
+
+| | 동작 |
+| --- | --- |
+| `shutdown()` | 새 작업 거부, 기존 작업(대기 포함) 끝나면 종료 |
+| `shutdownNow()` | 실행 중 작업 interrupt, 대기 작업 목록 반환 |
+| `awaitTermination(t)` | 종료될 때까지 최대 t 대기 |
+
+```java
+executor.shutdown();
+if (!executor.awaitTermination(10, SECONDS)) {
+    executor.shutdownNow();
+}
+```
+</script>
+
+<script type="text/markdown" data-id="thread-pool-executor" data-parent="executor-service" data-title="ThreadPoolExecutor" data-date="2026-12-13" data-tags="스레드 풀">
+> **ExecutorService의 대표 구현체. 풀 크기, 대기 큐, 거부 정책을 직접 설정한다.**
+
+## 설정
+
+| | 의미 |
+| --- | --- |
+| CorePoolSize | 기본 유지 스레드 수 |
+| MaximumPoolSize | 최대 스레드 수 |
+| KeepAliveTime | Core를 초과한 스레드가 놀 때 제거되기까지 시간 (`allowCoreThreadTimeOut(true)`면 Core도) |
+| BlockingQueue | 실행 대기 작업 보관 ([[blocking-queue]]) |
+| RejectedExecutionHandler | 스레드와 큐가 모두 찼을 때 정책 |
+| ThreadFactory | 워커 생성 방식 (이름, 데몬 여부 등) |
+
+## 작업 처리 과정
+
+| 순서 | 조건 | 동작 |
+| --- | --- | --- |
+| 1 | 워커 < Core | 새 워커 생성 후 실행 (놀고 있는 워커가 있어도) |
+| 2 | 워커 >= Core, 큐 여유 있음 | 큐에 적재 |
+| 3 | 큐 가득 참, 워커 < Max | 스레드 추가 생성 후 실행 |
+| 4 | 워커 = Max | RejectedExecutionHandler 정책 실행 |
+
+## 큐 종류
+
+| | 크기 | 결과 |
+| --- | --- | --- |
+| `LinkedBlockingQueue` | 지정 안 하면 무한 | 큐가 안 차서 **Max 무시**, Core만 동작 |
+| `ArrayBlockingQueue` | 고정 | 큐가 차면 Max까지 스레드 추가 |
+| `SynchronousQueue` | 0 | 쌓지 않고 바로 Max까지 스레드 추가 |
+
+### SynchronousQueue
+
+> **용량 0인 큐. 넣으려면 꺼내갈 스레드가 그 순간 기다리고 있어야 한다.**
+
+- 놀고 있는 워커 있음 → 그 워커에게 바로 전달
+- 없음 → 적재 실패 → 3단계로 바로 이동 (스레드 추가)
+
+## 거부 정책
+
+| | 동작 |
+| --- | --- |
+| `AbortPolicy` (기본) | `RejectedExecutionException` 발생 |
+| `CallerRunsPolicy` | 제출한 스레드가 직접 실행 (제출 속도가 자연히 늦춰짐) |
+| `DiscardPolicy` | 조용히 버림 |
+| `DiscardOldestPolicy` | 큐에서 가장 오래된 작업을 버리고 다시 제출 |
+
+## Executors 팩토리
+
+| | 설정 | 위험 |
+| --- | --- | --- |
+| `newFixedThreadPool(n)` | Core = Max = n, 무한 `LinkedBlockingQueue` | 작업이 쌓여 OOM |
+| `newCachedThreadPool()` | Core 0, Max 무한, `SynchronousQueue`, 60초 | 스레드 무한 생성 |
+| `newSingleThreadExecutor()` | 스레드 1개, 무한 큐 | 작업이 쌓여 OOM |
+
+→ 실무에서는 ThreadPoolExecutor를 직접 설정
+
+### newCachedThreadPool()
+
+> **필요할 때마다 스레드를 만들고, 60초 동안 놀면 제거하는 풀.**
+
+- 큐에 쌓지 않음 → 놀고 있는 스레드가 없으면 바로 새로 생성
+- 짧은 작업이 가끔 몰릴 때 적합
+- 작업이 계속 몰리면 스레드가 끝없이 늘어남 → 메모리, CPU 고갈
+</script>
+
+<script type="text/markdown" data-id="thread-pool-task-executor" data-parent="thread-pool-executor" data-title="ThreadPoolTaskExecutor" data-date="2026-12-13" data-tags="스레드 풀,Spring">
+> **Spring에서 ThreadPoolExecutor를 감싸 빈 등록과 라이프사이클 관리를 추가한 클래스.**
+
+- 스프링 빈 등록, 의존성 주입
+- 컨텍스트가 종료되면 풀도 같이 종료
+- `@Async`의 실행기로 사용
+
+## 기본값 함정
+
+| | 기본값 |
+| --- | --- |
+| corePoolSize | 1 |
+| maxPoolSize | `Integer.MAX_VALUE` |
+| queueCapacity | `Integer.MAX_VALUE` |
+
+→ 큐가 안 차서 **사실상 스레드 1개**로 동작 (max를 늘려도 소용없음) → queueCapacity 지정 필수
+
+```java
+@Bean
+public ThreadPoolTaskExecutor taskExecutor() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+    executor.setCorePoolSize(4);
+    executor.setMaxPoolSize(8);
+    executor.setQueueCapacity(100);
+    executor.setThreadNamePrefix("async-");
+    return executor;
+}
+```
+
+## @Async 주의
+- `@EnableAsync` 필요
+- 같은 클래스 안에서 호출하면 프록시를 안 거쳐 **동기로 실행**
+</script>
+
+<script type="text/markdown" data-id="deadlock" data-parent="single-instance-concurrency" data-title="데드락" data-date="2026-12-13" data-tags="락">
+> **두 개 이상의 스레드가 락을 쥔 채 서로 상대의 락을 기다려 영원히 멈추는 상태.**
+
+## 발생 조건 (4개 모두 만족해야 발생)
+
+| 조건 | 의미 |
+| --- | --- |
+| 상호 배제 | 자원을 한 스레드만 사용 |
+| 점유 대기 | 락을 쥔 채 다른 락을 기다림 |
+| 비선점 | 남의 락을 뺏을 수 없음 |
+| 순환 대기 | A는 B를, B는 A를 기다림 |
+
+→ 하나만 깨면 예방
+
+```java
+// 스레드 1
+synchronized (a) { synchronized (b) { } }
+// 스레드 2
+synchronized (b) { synchronized (a) { } } // 순서가 반대 → 데드락
+```
+
+## 예방
+
+| 방법 | 깨는 조건 |
+| --- | --- |
+| 락 순서 고정 (항상 a → b) | 순환 대기 (가장 일반적) |
+| `tryLock(timeout)`: 못 얻으면 쥔 락 풀고 재시도 | 점유 대기 ([[reentrant-lock]]만 가능, synchronized는 불가) |
+| 락 중첩 피하기, 범위 최소화 | 발생 기회 자체를 줄임 |
+
+## 확인
+- 스레드 덤프(`jstack`)에 `Found one Java-level deadlock` 표시
+</script>
+
+<script type="text/markdown" data-id="web-application" data-title="Web Application" data-date="2026-12-13">
+> **요청을 받아 응답을 만드는 서버 프로그램과, 그 프로그램이 돌아가는 환경.**
+
+정리 예정: Tomcat, 서블릿 컨테이너, Spring MVC, JPA
+</script>
+
+<script type="text/markdown" data-id="database" data-title="DB" data-date="2026-12-13">
+> **데이터를 저장하고 정합성을 지키는 방법.**
+
+정리 예정: 인덱스, 트랜잭션, 락
+</script>
+
+<script type="text/markdown" data-id="architecture" data-title="Architecture" data-date="2026-12-13">
+> **여러 서버와 구성 요소를 어떻게 나누고 연결할지에 대한 설계.**
+
+정리 예정: 캐시, 분산 락, MSA
+</script>
+
+<!-- NOTES:END -->
+
+<script>
+(() => {
+  const ROOT = 'all', ROOT_TITLE = '공부 저장소';
+  const SIDE_DEFAULT = 280, SIDE_MIN = 180, SIDE_MAX = 520, PEEK_MIN = 380;
+  const $ = id => document.getElementById(id);
+  const body = document.body;
+  const treeEl = $('tree'), canvas = $('canvas'), canvasBox = document.querySelector('.canvas-box');
+  const sideTree = $('side-tree'), reader = $('reader'), peek = $('peek'), searchEl = $('search'), toastEl = $('toast');
+  const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('study-' + k)) ?? d; } catch { return d; } },
+                  set: (k, v) => localStorage.setItem('study-' + k, JSON.stringify(v)) };
+  const collapsed = new Set(store.get('collapsed', []));
+
+  const notes = [...document.querySelectorAll('script[type="text/markdown"]')].map(el => ({
+    id: el.dataset.id, parent: el.dataset.parent || null, title: el.dataset.title || el.dataset.id,
+    date: el.dataset.date || '', tags: (el.dataset.tags || '').split(',').map(t => t.trim()).filter(Boolean),
+    body: dedent(el.textContent), children: []
+  }));
+  const byId = Object.fromEntries(notes.map(n => [n.id, n]));
+  const roots = [];
+  notes.forEach(n => (n.parent && byId[n.parent] ? byId[n.parent].children : roots).push(n));
+
+  let sel = null, lastSel = null, mode = 'overview'; // overview: 트리 + 옆 패널, read: 목차 + 전체 화면 본문
+  let zoom = store.get('zoom', 1);
+
+  // ───────── 데이터 ─────────
+  const descendants = n => n.children.flatMap(c => [c, ...descendants(c)]);
+  const ancestors = n => { const a = []; for (let x = byId[n.parent]; x; x = byId[x.parent]) a.unshift(x); return a; };
+  const allInOrder = () => roots.flatMap(r => [r, ...descendants(r)]);
+  const descSetOf = id => new Set(id === ROOT ? notes.map(n => n.id) : byId[id] ? descendants(byId[id]).map(d => d.id) : []);
+  function searchState() {
+    const q = searchEl.value.trim().toLowerCase();
+    if (!q) return { hits: null, open: new Set() };
+    const hits = new Set(notes.filter(n => (n.title + ' ' + n.body + ' ' + n.tags.join(' ')).toLowerCase().includes(q)).map(n => n.id));
+    const open = new Set(); hits.forEach(id => ancestors(byId[id]).forEach(a => open.add(a.id)));
+    return { hits, open };
+  }
+
+  // ───────── 마크다운 ─────────
+  function dedent(s) {
+    const lines = s.replace(/^\n+|\s+$/g, '').split('\n');
+    const ind = lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length);
+    const min = ind.length ? Math.min(...ind) : 0;
+    return lines.map(l => l.slice(min)).join('\n');
+  }
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const attr = s => esc(s).replace(/"/g, '&quot;');
+  function inline(s) {
+    const codes = [];
+    s = esc(s).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => byId[id]
+        ? `<a href="#${id}">${label || esc(byId[id].title)}</a>` : `<span class="broken" title="없는 노트">${label || id}</span>`)
+      .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+  }
+  function md(src) {
+    const lines = src.split('\n'); let out = '', i = 0;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (l.startsWith('```')) {
+        const lang = l.slice(3).trim().toLowerCase(), buf = []; i++;
+        while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]);
+        i++; out += codeBlock(buf.join('\n'), lang); continue;
+      }
+      const h = l.match(/^(#{1,3}) (.*)/);
+      if (h) { const lv = Math.min(h[1].length + 1, 4); out += `<h${lv}>${inline(h[2])}</h${lv}>`; i++; continue; }
+      if (l.startsWith('>')) {
+        const buf = []; while (i < lines.length && lines[i].startsWith('>')) buf.push(lines[i++].replace(/^> ?/, ''));
+        out += `<blockquote>${md(buf.join('\n'))}</blockquote>`; continue;
+      }
+      if (l.startsWith('|')) {
+        const rows = []; while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
+        const cells = r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+        const tb = rows.filter((_, k) => k !== 1 || !/^[\s|:-]+$/.test(rows[1]));
+        out += '<table><tr>' + cells(tb[0]).map(c => `<th>${inline(c)}</th>`).join('') + '</tr>' +
+          tb.slice(1).map(r => '<tr>' + cells(r).map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+        continue;
+      }
+      if (/^\s*([-*]|\d+\.) /.test(l)) {
+        const buf = []; while (i < lines.length && (/^\s*([-*]|\d+\.) /.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) buf.push(lines[i++]);
+        out += list(buf); continue;
+      }
+      if (!l.trim()) { i++; continue; }
+      const buf = []; while (i < lines.length && lines[i].trim() && !/^(#|>|\||```|\s*([-*]|\d+\.) )/.test(lines[i])) buf.push(lines[i++]);
+      out += `<p>${inline(buf.join(' '))}</p>`;
+    }
+    return out;
+  }
+  function list(lines) {
+    const base = lines[0].match(/^\s*/)[0].length, tag = /^\s*\d+\./.test(lines[0]) ? 'ol' : 'ul';
+    let out = `<${tag}>`, k = 0;
+    while (k < lines.length) {
+      const text = lines[k].replace(/^\s*([-*]|\d+\.) /, ''); k++;
+      const sub = []; while (k < lines.length && lines[k].match(/^\s*/)[0].length > base) sub.push(lines[k++]);
+      out += `<li>${inline(text)}${sub.length ? list(sub) : ''}</li>`;
+    }
+    return out + `</${tag}>`;
+  }
+
+  // ───────── 코드 하이라이트 (IntelliJ 색상 규칙) ─────────
+  const JAVA_KW = new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while var record yield sealed permits true false null').split(' '));
+  const DECL_PREV = new Set(['void', 'boolean', 'byte', 'char', 'short', 'int', 'long', 'float', 'double', 'var']);
+  function hlJava(code) {
+    // 필드: 접근제어자/static/final로 시작하는 선언에서 이름 수집
+    const fields = new Set();
+    for (const m of code.matchAll(/\b(?:private|protected|public|static|final)\s+(?:(?:static|final|volatile|transient)\s+)*[\w$<>\[\],.? ]+?\s+([A-Za-z_$][\w$]*)\s*(?==[^=]|;)/g)) fields.add(m[1]);
+    const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+')|(@[A-Za-z_]\w*)|\b(0[xX][\da-fA-F_]+[lL]?|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[lLfFdD]?)\b|([A-Za-z_$][\w$]*)/g;
+    let out = '', last = 0, prev = '', m;
+    while ((m = re.exec(code))) {
+      const gap = code.slice(last, m.index);
+      out += esc(gap);
+      if (gap.trim()) prev = gap.trim().slice(-1);
+      const [tok, cmt, str, ann, num, id] = m;
+      if (cmt) out += `<span class="c">${esc(tok)}</span>`;
+      else if (str) { out += `<span class="s">${esc(tok)}</span>`; prev = '"'; }
+      else if (ann) { out += `<span class="a">${esc(tok)}</span>`; prev = '@'; }
+      else if (num) { out += `<span class="n">${esc(tok)}</span>`; prev = '0'; }
+      else if (id) {
+        const next = code.slice(re.lastIndex).match(/^\s*(\S)/)?.[1];
+        const prevIsType = DECL_PREV.has(prev) || prev === '>' || prev === ']' || (/^[A-Za-z_$]/.test(prev) && !JAVA_KW.has(prev));
+        if (JAVA_KW.has(id)) out += `<span class="k">${tok}</span>`;
+        else if (next === '(' && prevIsType) out += `<span class="m">${tok}</span>`;   // 메서드 선언
+        else if (fields.has(id) && next !== '(') out += `<span class="f">${tok}</span>`; // 필드
+        else out += tok;
+        prev = id;
+      }
+      last = re.lastIndex;
+    }
+    return out + esc(code.slice(last));
+  }
+  function codeBlock(code, lang) {
+    const html = lang === 'java' ? hlJava(code) : esc(code);
+    return `<div class="code"><div class="code-bar"><span>${esc(lang)}</span><button class="copy" data-copy title="코드 복사">복사</button></div><pre><code>${html}</code></pre></div>`;
+  }
+
+  // ───────── 개요 모드: 트리 다이어그램 ─────────
+  function renderDiagram() {
+    const { hits, open } = searchState(), descSet = descSetOf(lastSel);
+    const node = (id, title, kids, depth) => {
+      const isRoot = id === ROOT;
+      const total = isRoot ? notes.length : descendants(byId[id]).length;
+      const closed = !isRoot && kids.length && collapsed.has(id) && !open.has(id);
+      const cls = ['node', isRoot ? 'root' : depth === 1 ? 'cat' : '', lastSel === id ? 'sel' : descSet.has(id) ? 'desc' : '',
+        hits && !isRoot ? (hits.has(id) ? 'hit' : 'dim') : ''].join(' ');
+      return `<li><div class="node-box">
+          <div class="${cls}" data-id="${attr(id)}"><span>${esc(title)}</span>${total ? `<span class="cnt">${total}</span>` : ''}</div>
+          ${!isRoot && kids.length ? `<button class="fold${closed ? ' closed' : ''}" data-fold="${attr(id)}" title="${closed ? '펼치기' : '접기'}">${closed ? '+' + total : '−'}</button>` : ''}
+        </div>
+        ${kids.length && !closed ? '<ul>' + kids.map(k => node(k.id, k.title, k.children, depth + 1)).join('') + '</ul>' : ''}</li>`;
+    };
+    treeEl.innerHTML = '<ul>' + node(ROOT, '📚 ' + ROOT_TITLE, roots, 0) + '</ul>';
+  }
+
+  // ───────── 읽기 모드: 목차 ─────────
+  function renderSide() {
+    const { hits, open } = searchState(), descSet = descSetOf(sel);
+    const row = (n, depth) => {
+      if (hits && !hits.has(n.id) && !open.has(n.id)) return '';
+      const total = descendants(n).length;
+      const closed = n.children.length && collapsed.has(n.id) && !open.has(n.id);
+      const cls = ['srow', sel === n.id ? 'active' : descSet.has(n.id) ? 'desc' : '', hits && hits.has(n.id) ? 'hit' : ''].join(' ');
+      return `<li><div class="${cls}" data-id="${attr(n.id)}" style="padding-left:${6 + depth * 16}px">
+          ${n.children.length ? `<span class="caret" data-fold="${attr(n.id)}">${closed ? '▶' : '▼'}</span>` : '<span class="caret"></span>'}
+          <span class="t" title="${attr(n.title)}">${esc(n.title)}</span>${total ? `<span class="cnt">${total}</span>` : ''}
+        </div>${n.children.length && !closed ? '<ul>' + n.children.map(c => row(c, depth + 1)).join('') + '</ul>' : ''}</li>`;
+    };
+    sideTree.innerHTML = `<ul><li><div class="srow root${sel === ROOT ? ' active' : ''}" data-id="${ROOT}" style="padding-left:6px"><span class="caret">📚</span><span class="t">전체 내용 보기</span><span class="cnt">${notes.length}</span></div></li>
+      ${roots.map(r => row(r, 0)).join('')}</ul>`;
+  }
+
+  // ───────── 본문 (옆 패널과 전체 화면이 같이 사용) ─────────
+  const chips = n => (n.date || n.tags.length)
+    ? `<div class="chips">${n.date ? `<span class="date">${esc(n.date)}</span>` : ''}${n.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join('')}</div>` : '';
+
+  function section(n, parent) {
+    return `<section class="sec" id="sec-${attr(n.id)}">
+      <div class="sec-head">
+        ${parent ? `<span class="sec-badge">${esc(parent.title)} ›</span>` : ''}
+        <button class="sec-title" data-go="${attr(n.id)}" title="이 개념으로 이동">${esc(n.title)}</button>
+      </div>
+      ${chips(n)}
+      <div class="md">${md(n.body)}</div>
+      ${n.children.map(c => section(c, n)).join('')}
+    </section>`;
+  }
+
+  function renderContent(target, isPeek) {
+    const isRoot = sel === ROOT, n = byId[sel];
+    const all = isRoot ? allInOrder() : descendants(n);
+    const baseDepth = isRoot ? 0 : ancestors(n).length + 1;
+    const crumbs = isRoot ? '전체 내용' : [{ id: ROOT, title: ROOT_TITLE }, ...ancestors(n)].map(a => `<a href="#${attr(a.id)}">${esc(a.title)}</a>`).join(' › ');
+    target.innerHTML = `<div class="reader-head"><div class="reader-head-inner">
+        ${isPeek ? '' : `<button class="icon-btn expand" data-act="expand" title="목차 펼치기 (Ctrl+\\)">»</button>`}
+        <div class="crumbs">${crumbs}</div>
+        ${isPeek ? `<button class="btn gray xs" data-act="full" title="더블클릭으로도 열 수 있어요">전체 화면으로</button>
+                    <button class="close" data-act="close" title="닫기 (Esc)">✕</button>` : ''}
+      </div></div>
+      <div class="reader-body">
+        <h1>${esc(isRoot ? ROOT_TITLE : n.title)}</h1>
+        ${isRoot ? '' : chips(n)}
+        ${all.length ? `<div class="toc"><div class="toc-label">포함된 하위 개념 ${all.length}개</div>
+          ${all.map(d => `<a class="toc-item" data-jump="${attr(d.id)}" style="padding-left:${10 + (ancestors(d).length - baseDepth) * 18}px"><span class="dot">${ancestors(d).length > baseDepth ? '└' : '•'}</span>${esc(d.title)}</a>`).join('')}
+        </div>` : ''}
+        ${isRoot ? '' : `<div class="md">${md(n.body)}</div>`}
+        ${(isRoot ? roots : n.children).map(c => section(c, isRoot ? null : n)).join('')}
+      </div>`;
+  }
+
+  // ───────── 라우팅 ─────────
+  // 주소: #id → 트리 + 옆 패널, #read/id → 전체 화면, # → 트리만
+  let firstRoute = true;
+  function route() {
+    const raw = decodeURIComponent(location.hash.slice(1));
+    const wantRead = raw.startsWith('read/'), h = wantRead ? raw.slice(5) : raw;
+    const prevMode = mode;
+    sel = h === ROOT || byId[h] ? h : null;
+    if (sel) { lastSel = sel; if (byId[sel]) ancestors(byId[sel]).forEach(a => collapsed.delete(a.id)); }
+    mode = wantRead && sel ? 'read' : 'overview';
+    body.classList.toggle('mode-read', mode === 'read');
+    body.classList.toggle('mode-overview', mode === 'overview');
+    document.title = (sel ? (sel === ROOT ? '전체 내용' : byId[sel].title) + ' - ' : '') + ROOT_TITLE;
+
+    if (mode === 'read') {
+      renderSide(); renderContent(reader, false);
+      reader.scrollTop = 0;
+      sideTree.querySelector('.srow.active')?.scrollIntoView({ block: 'nearest' });
+    } else {
+      renderDiagram();
+      if (sel) { renderContent(peek, true); peek.scrollTop = 0; }
+      peek.classList.toggle('open', !!sel);
+      canvasBox.classList.toggle('peeking', !!sel);
+      if (firstRoute || prevMode === 'read') { // 처음 열 때, 전체 화면에서 돌아올 때: 위치 즉시 맞춤
+        const el = lastSel && nodeEl(lastSel);
+        if (el) el.scrollIntoView({ block: 'center', inline: 'center' });
+        else canvas.scrollLeft = (canvas.scrollWidth - canvas.clientWidth) / 2;
+      } else if (sel) setTimeout(() => revealNode(sel), 340); // 패널이 다 열린 뒤 노드가 가려지면 살짝 이동
+    }
+    firstRoute = false;
+  }
+  const nodeEl = id => treeEl.querySelector(`.node[data-id="${CSS.escape(id)}"]`);
+  function revealNode(id) {
+    const el = nodeEl(id); if (!el) return;
+    const r = el.getBoundingClientRect(), c = canvas.getBoundingClientRect(), m = 32;
+    const right = c.right - (peek.classList.contains('open') ? peek.offsetWidth : 0) - m;
+    const dx = r.right > right ? r.right - right : r.left < c.left + m ? r.left - c.left - m : 0;
+    const dy = r.bottom > c.bottom - m ? r.bottom - c.bottom + m : r.top < c.top + m ? r.top - c.top - m : 0;
+    if (dx || dy) canvas.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+  }
+  // 지금 모드를 유지한 채 이동 (m으로 모드 지정 가능)
+  const go = (id, m = mode) => {
+    const h = (m === 'read' ? 'read/' : '') + id;
+    if (decodeURIComponent(location.hash.slice(1)) === h) route(); else location.hash = h;
+  };
+  const closePeek = () => { location.hash = ''; };
+  const toOverview = () => sel ? go(sel, 'overview') : closePeek(); // 전체 화면 → 트리 + 패널
+  function rerender() {
+    if (mode === 'read') { renderSide(); renderContent(reader, false); }
+    else { renderDiagram(); if (sel) renderContent(peek, true); }
+  }
+  function toggleFold(id) {
+    collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id);
+    store.set('collapsed', [...collapsed]);
+    mode === 'read' ? renderSide() : renderDiagram();
+  }
+
+  // ───────── 폭 조절: 전체 화면 목차 ─────────
+  function setSideWidth(w) {
+    w = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
+    body.style.setProperty('--side-w', w + 'px'); return w;
+  }
+  function setSideCollapsed(v) { body.classList.toggle('side-collapsed', v); store.set('side-collapsed', v); }
+  setSideWidth(store.get('side-w', SIDE_DEFAULT));
+  setSideCollapsed(store.get('side-collapsed', false));
+  // 드래그 공통 처리
+  function dragResize(handle, holder, onMove, onEnd) {
+    handle.addEventListener('pointerdown', e => {
+      e.preventDefault(); handle.setPointerCapture(e.pointerId);
+      handle.classList.add('active'); holder.classList.add('resizing');
+      const start = onMove.start(e);
+      const move = ev => onMove(ev, start);
+      const up = ev => {
+        onEnd(onMove(ev, start));
+        handle.classList.remove('active'); holder.classList.remove('resizing');
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up);
+      };
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
+    });
+  }
+  const sideMove = (ev, left) => setSideWidth(ev.clientX - left);
+  sideMove.start = () => $('sidebar').getBoundingClientRect().left;
+  dragResize($('resizer'), body, sideMove, w => store.set('side-w', w));
+  $('resizer').addEventListener('dblclick', () => store.set('side-w', setSideWidth(SIDE_DEFAULT)));
+  $('side-fold').addEventListener('click', () => setSideCollapsed(true));
+
+  // ───────── 폭 조절: 옆 패널 ─────────
+  function setPeekWidth(w) {
+    if (w == null) { canvasBox.style.removeProperty('--peek-w'); return null; } // 기본 폭 (CSS)
+    const max = canvasBox.clientWidth ? Math.max(PEEK_MIN, canvasBox.clientWidth - 160) : Infinity; // 트리가 최소 160px은 보이게
+    w = Math.round(Math.min(max, Math.max(PEEK_MIN, w)));
+    canvasBox.style.setProperty('--peek-w', w + 'px'); return w;
+  }
+  setPeekWidth(store.get('peek-w', null));
+  window.addEventListener('resize', () => setPeekWidth(store.get('peek-w', null)));
+  const peekMove = (ev, s) => setPeekWidth(s.w + (s.x - ev.clientX));
+  peekMove.start = e => ({ x: e.clientX, w: peek.offsetWidth });
+  dragResize($('peek-resizer'), canvasBox, peekMove, w => store.set('peek-w', w));
+  $('peek-resizer').addEventListener('dblclick', () => { localStorage.removeItem('study-peek-w'); setPeekWidth(null); });
+
+  // ───────── 줌, 드래그 이동 (개요 모드) ─────────
+  function applyZoom() {
+    zoom = Math.round(Math.min(1.6, Math.max(0.4, zoom)) * 10) / 10;
+    treeEl.style.zoom = zoom; $('zoom-label').textContent = Math.round(zoom * 100) + '%';
+    store.set('zoom', zoom);
+  }
+  document.querySelector('.zoom').addEventListener('click', e => {
+    const z = e.target.closest('[data-zoom]')?.dataset.zoom; if (!z) return;
+    zoom = z === '+' ? zoom + 0.1 : z === '-' ? zoom - 0.1 : 1; applyZoom();
+  });
+  canvas.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoom += e.deltaY < 0 ? 0.1 : -0.1; applyZoom(); }, { passive: false });
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('.node, .fold')) return;
+    drag = { x: e.clientX, y: e.clientY, l: canvas.scrollLeft, t: canvas.scrollTop };
+    canvas.setPointerCapture(e.pointerId); canvas.classList.add('grabbing');
+  });
+  canvas.addEventListener('pointermove', e => { if (drag) { canvas.scrollLeft = drag.l - (e.clientX - drag.x); canvas.scrollTop = drag.t - (e.clientY - drag.y); } });
+  const endDrag = e => {
+    // 끌지 않고 빈 곳을 눌렀다면 옆 패널 닫기
+    if (drag && e.type === 'pointerup' && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5 && sel) closePeek();
+    drag = null; canvas.classList.remove('grabbing');
+  };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+
+  // ───────── 토스트 ─────────
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  // ───────── 이벤트 ─────────
+  treeEl.addEventListener('click', e => {
+    const fold = e.target.closest('[data-fold]'); if (fold) { toggleFold(fold.dataset.fold); return; }
+    const n = e.target.closest('.node'); if (n) go(n.dataset.id, 'overview');
+  });
+  treeEl.addEventListener('dblclick', e => { const n = e.target.closest('.node'); if (n) go(n.dataset.id, 'read'); });
+  sideTree.addEventListener('click', e => {
+    const fold = e.target.closest('[data-fold]'); if (fold) { toggleFold(fold.dataset.fold); return; }
+    const r = e.target.closest('.srow'); if (r) go(r.dataset.id);
+  });
+  function onContentClick(e) {
+    const box = e.currentTarget;
+    const link = e.target.closest('a[href^="#"]');
+    if (link) { e.preventDefault(); go(decodeURIComponent(link.getAttribute('href').slice(1))); return; } // 모드 유지한 채 이동
+    const jump = e.target.closest('[data-jump]');
+    if (jump) { box.querySelector('#sec-' + CSS.escape(jump.dataset.jump))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const goEl = e.target.closest('[data-go]'); if (goEl) { go(goEl.dataset.go); return; }
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'full') go(sel, 'read');
+    if (act === 'close') closePeek();
+    if (act === 'expand') setSideCollapsed(false);
+  }
+  reader.addEventListener('click', onContentClick);
+  peek.addEventListener('click', onContentClick);
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]'); if (!b) return;
+    try { await navigator.clipboard.writeText(b.closest('.code').querySelector('code').textContent); toast('코드를 복사했어요'); }
+    catch { toast('복사하지 못했어요'); }
+  });
+  searchEl.addEventListener('input', rerender);
+  searchEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const { hits } = searchState(); const first = hits && allInOrder().find(n => hits.has(n.id));
+      if (first) go(first.id); else if (hits) toast('찾는 개념이 없어요');
+    }
+    if (e.key === 'Escape') { searchEl.value = ''; rerender(); searchEl.blur(); }
+  });
+  $('brand').addEventListener('click', closePeek);
+  $('overview-btn').addEventListener('click', toOverview);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === '\\' && mode === 'read') { e.preventDefault(); setSideCollapsed(!body.classList.contains('side-collapsed')); return; }
+    if (e.key === 'Escape' && e.target !== searchEl) {
+      if (mode === 'read') toOverview();   // 전체 화면 → 트리 + 패널
+      else if (sel) closePeek();           // 패널 닫기
+    }
+  });
+  window.addEventListener('hashchange', route);
+
+  // ───────── 시작 ─────────
+  applyZoom(); route();
+})();
+</script>
+</body>
+</html>
