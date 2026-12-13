@@ -4,7 +4,7 @@
   body { font-size: 14.5px; }
   .topbar { height: 56px; gap: 10px; padding: 0 14px; }
   .brand { font-size: 16px; }
-  .brand-t { display: none; }
+  .brand-t { display: none; } .memo-t { display: none; } .memo-btn { padding: 8px 10px; }
   .tabs button { padding: 7px 10px; font-size: 13px; }
   .depth { left: 12px; top: 12px; }
   .search { max-width: none; }

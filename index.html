@@ -16,6 +16,7 @@
   <div class="brand" id="brand" title="전체 구조 보기">📚 <span class="brand-t">공부 저장소</span></div>
   <nav class="tabs" id="tabs"><span class="tab-ind" id="tab-ind"></span><button data-tab="overview" title="트리로 전체 구조 보기 (Esc)">전체 구조</button><button data-tab="read" title="모든 노트를 전체 화면으로 이어서 읽기">전체 읽기</button></nav>
   <div class="search"><input id="search" type="search" placeholder="개념 검색 (Enter로 이동)"></div>
+  <button class="memo-btn" id="memo-btn" title="정의 문장을 가리고 떠올려 보기 (M)">🧠 <span class="memo-t">암기 모드</span></button>
 </header>
 <div class="layout">
   <div class="canvas-box">
@@ -123,7 +124,7 @@
 </script>
 
 <script type="text/markdown" data-id="mutex" data-parent="juc" data-title="뮤텍스 (Mutex)" data-date="2026-12-12" data-tags="락">
-> **Mutual Exclusion. 한 번에 한 스레드만 임계 영역에 들어가게 하는 락.**
+> **한번에 하나의 스레드만 접근할 수 있도록 제한하는 동기화 메커니즘**
 
 - 나머지 스레드는 락이 풀릴 때까지 대기
 - 락을 **획득한 스레드만 해제** 가능 (소유권) → [[semaphore]]와의 핵심 차이

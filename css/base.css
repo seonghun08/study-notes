@@ -53,6 +53,9 @@ a { color: var(--blue); text-decoration: none; }
 .search input { width: 100%; border: 0; outline: 0; background: var(--g100); color: var(--g900); border-radius: 12px; padding: 10px 14px 10px 38px; font: inherit; font-size: 14.5px; transition: box-shadow .15s; }
 .search input:focus { box-shadow: 0 0 0 2px var(--blue); }
 .search input::placeholder { color: var(--g500); }
+.memo-btn { margin-left: auto; flex-shrink: 0; border: 0; border-radius: 12px; padding: 8px 14px; background: var(--g100); color: var(--g700); font: inherit; font-size: 14px; font-weight: 600; transition: background .15s, color .15s; }
+.memo-btn:hover { background: var(--g200); }
+body.memo .memo-btn { background: var(--blue); color: #fff; }
 .search::before { content: "⌕"; position: absolute; left: 13px; top: 50%; transform: translateY(-52%); font-size: 18px; color: var(--g500); }
 
 /* 레이아웃, 모드 */

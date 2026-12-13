@@ -102,9 +102,10 @@ study-notes/
 | 포커스 | 선택한 개념의 경로와 하위만 진하게 |
 | 맞춤, 줌 | 맞춤 버튼, `Ctrl` + 휠, 모바일은 두 손가락 |
 | 검색 | 상단 검색창, `Enter`로 첫 결과 이동 |
+| 암기 모드 | 상단 오른쪽 버튼 또는 `M`. 각 노트 맨 위 정의(`> **...**`)를 가리고, 누르면 보임 |
 | 단축키 | `Esc`: 전체 화면 → 트리 → 패널 닫기, `Ctrl + \`: 목차 접기 |
 
-화면 설정은 브라우저 localStorage에 저장된다 (키 앞에 `study-`): `collapsed`, `zoom`, `layout`, `focus`, `side-w`, `side-collapsed`, `peek-w`.
+화면 설정은 브라우저 localStorage에 저장된다 (키 앞에 `study-`): `collapsed`, `zoom`, `layout`, `focus`, `side-w`, `side-collapsed`, `peek-w`, `memo`.
 
 ## 7. 코드 규칙
 

@@ -23,7 +23,7 @@
   notes.forEach(n => (n.parent && byId[n.parent] ? byId[n.parent].children : roots).push(n));
 
   let sel = null, lastSel = null, mode = 'overview'; // overview: 트리 + 옆 패널, read: 목차 + 전체 화면 본문
-  let zoom = store.get('zoom', 1), focusOn = store.get('focus', true);
+  let zoom = store.get('zoom', 1), focusOn = store.get('focus', true), memoOn = store.get('memo', false);
   let layout = store.get('layout', 'h') === 'v' ? 'v' : 'h'; // h: 가로(왼쪽 → 오른쪽), v: 세로(위 → 아래)
   const isMobile = () => matchMedia('(max-width: 720px)').matches;
 
@@ -483,6 +483,23 @@
   });
   window.addEventListener('hashchange', route);
 
+  // ───────── 암기 모드: 정의 문장 가리기 ─────────
+  // 각 노트 맨 위 '> **정의**'를 가림. 눌러서 보고, 다시 누르면 가림. 화면을 다시 그리면 다시 가려짐
+  function applyMemo() {
+    body.classList.toggle('memo', memoOn);
+    $('memo-btn').title = memoOn ? '암기 모드 끄기 (M)' : '정의 문장을 가리고 떠올려 보기 (M)';
+    if (!memoOn) document.querySelectorAll('.md > blockquote.shown').forEach(b => b.classList.remove('shown'));
+  }
+  const toggleMemo = () => { memoOn = !memoOn; store.set('memo', memoOn); applyMemo(); toast(memoOn ? '암기 모드: 정의를 눌러서 확인해요' : '암기 모드 끔'); };
+  $('memo-btn').addEventListener('click', toggleMemo);
+  document.addEventListener('click', e => {
+    if (!memoOn || e.target.closest('a, button')) return;
+    const q = e.target.closest('.md > blockquote:first-child'); if (q) q.classList.toggle('shown');
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea')) toggleMemo();
+  });
+
   // ───────── 시작 ─────────
-  applyLayout(); applyZoom(); applyFocus(); route();
+  applyLayout(); applyZoom(); applyFocus(); applyMemo(); route();
 })();
