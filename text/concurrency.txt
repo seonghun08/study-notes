@@ -1,0 +1,304 @@
+================================================
+동시성 처리 정리 (단일 인스턴스)
+================================================
+
+[0. 전체 구조]
+
+동시성 처리
+ ├─ 단일 인스턴스: 서버 1대, 여러 스레드 -> 락은 JVM 메모리
+ │   ├─ 동기화 키워드 (언어 자체 기능)
+ │   │   ├─ synchronized
+ │   │   └─ volatile
+ │   ├─ java.util.concurrent (Java 5+ 도구 모음)
+ │   │   ├─ 뮤텍스 (Mutex) -> ReentrantLock -> ReentrantReadWriteLock
+ │   │   ├─ 세마포어 (Semaphore)
+ │   │   ├─ Atomic 클래스 (CAS) -> CAS, ABA 문제, LongAdder
+ │   │   ├─ 동시성 컬렉션 -> ConcurrentHashMap, CopyOnWriteArrayList, BlockingQueue, Collections.synchronizedX()
+ │   │   └─ ExecutorService -> ThreadPoolExecutor -> ThreadPoolTaskExecutor
+ │   └─ 데드락
+ └─ 다중 인스턴스: 서버(WAS) 여러 대 -> 락은 서버 밖 공유 지점 (DB, Redis), 정리 예정
+
+
+[1. 핵심 정의]
+
+동시성 처리
+ 여러 스레드나 서버가 같은 자원에 동시에 접근할 때 결과가 꼬이지 않게 하는 것
+
+단일 인스턴스 동시성 처리
+ JVM 하나 안에서 여러 스레드가 공유 자원에 동시에 접근할 때 생기는 문제를 막는 방법
+
+ 먼저 던질 질문: 보호하려는 자원이 JVM 메모리뿐인가, DB 정합성까지인가?
+  - JVM 내부 자원만 -> 아래 도구로 해결
+  - DB 정합성까지   -> JVM 락만으로는 부족 (DB 락, 분산 락)
+
+
+[2. 도구 고르기]
+
+ 상호 배제                     -> 뮤텍스 (synchronized, ReentrantLock)
+ 읽기가 많은 자원              -> ReentrantReadWriteLock
+ 동시 접근 수 제한             -> Semaphore
+ 값 변경이 다른 스레드에 보이게 -> volatile
+ 락 없이 변수 하나 원자적 갱신  -> Atomic 클래스 (경합 심하면 LongAdder)
+ 컬렉션 공유                   -> 동시성 컬렉션
+ 스레드 생성과 실행 관리        -> ExecutorService (보호 도구가 아니라 실행 도구)
+ 락을 여러 개 쓸 때             -> 데드락 주의
+
+ 도구          | 목적                    | 동시 접근       | 소유권 | 원자성 | 가시성
+ synchronized  | 임계 영역 보호           | 1               | O      | O      | O
+ ReentrantLock | 임계 영역 보호 (세밀)    | 1               | O      | O      | O
+ RRWL          | 읽기 많은 자원 보호      | 읽기 N / 쓰기 1 | O      | O      | O
+ Semaphore     | 동시 접근 수 제한        | N               | X      | -      | -
+ volatile      | 변수 가시성              | 제한 없음       | -      | X      | O
+ Atomic        | 락 없이 변수 하나 (CAS)  | 제한 없음       | -      | O      | O
+
+
+[3. 동기화 키워드]
+
+synchronized
+ 자바의 모든 객체는 모니터 락을 가짐, 임계 영역에 들어가려면 그 객체의 락이 필요
+ - 락을 쥔 스레드가 있으면 다음 스레드는 BLOCKED로 대기
+ - 블록을 벗어나면 예외가 나도 자동 해제
+ - 메서드 전체: this(인스턴스) 또는 Class 객체(static)의 락 / 블록 단위: 락 객체 지정
+ - 재진입 가능, 진입과 탈출 시 가시성도 보장
+ 한계 -> ReentrantLock으로
+ - 타임아웃 없음 (무한 대기 가능)
+ - 대기 중 인터럽트 불가
+ - 공정성(순서) 설정 불가
+ - 대기 조건 하나 (wait/notify)
+
+volatile
+ 한 스레드가 바꾼 변수 값을 다른 스레드가 볼 수 있도록 보장 (가시성) + 앞뒤 메모리 재정렬 방지
+ - "CPU 캐시가 아닌 메인 메모리를 직접 읽고 쓴다"는 비유
+   정확히는 JMM 규칙: volatile 쓰기는 이후의 같은 변수 읽기보다 먼저 일어남(happens-before)
+ - 원자성은 보장하지 않음: volatile count++ 은 읽기 -> 더하기 -> 쓰기 3단계라 값 유실
+ - 맞는 곳: 한 스레드가 쓰고 여럿이 읽는 플래그 (volatile boolean running)
+
+
+[4. 락: 뮤텍스]
+
+뮤텍스 (Mutex)
+ Mutual Exclusion, 한 번에 한 스레드만 임계 영역에 들어가게 하는 락
+ - 나머지 스레드는 락이 풀릴 때까지 대기
+ - 락을 획득한 스레드만 해제 가능 (소유권) -> 세마포어와 핵심 차이
+ - 자바 구현: ReentrantLock (명시적), synchronized (암묵적, JVM 모니터)
+
+ReentrantLock
+ synchronized와 같은 상호 배제 + 더 세밀한 제어
+ - 타임아웃        : tryLock(1, TimeUnit.SECONDS)
+ - 인터럽트        : lockInterruptibly()
+ - 공정성(순서)    : new ReentrantLock(true)
+ - 대기 조건 여러 개: newCondition() -> await()/signal()
+ - 명시적 락이라 반드시 finally에서 unlock()
+
+ 내부 동작: AQS (AbstractQueuedSynchronizer) = CAS + 대기 큐
+ 1. int state 하나로 락 상태 관리 (0 = 비어 있음, 1 이상 = 보유 중, 재진입 시 증가)
+ 2. 획득: state를 CAS로 0 -> 1 시도
+ 3. 실패: FIFO 대기 큐(CLH 변형)에 넣고 LockSupport.park()로 재움
+ 4. 해제: state를 줄이고 0이 되면 다음 스레드를 unpark()
+ * 비공정(기본): 새로 온 스레드가 큐를 무시하고 바로 CAS 시도 가능 (새치기, 처리량 좋음)
+ * 공정: 큐에 대기자가 있으면 줄을 섬
+
+ReentrantReadWriteLock
+ 쓰기는 단독, 읽기는 여러 스레드가 동시에
+ - 읽기 락이 잡혀 있으면 쓰기 대기, 쓰기 락이 잡혀 있으면 읽기도 대기
+ - 읽기가 압도적으로 많은 자원(캐시 등)에 유리
+
+
+[5. 세마포어]
+
+세마포어 (Semaphore)
+ 공유 자원에 동시에 접근하는 스레드 수를 N개로 제한
+ - 예: 커넥션 풀, 외부 API 동시 호출 수 제한
+ - acquire(): 허가 1개 획득 (없으면 대기) / release(): 허가 반납
+
+          | 뮤텍스              | 세마포어
+ 동시 접근 | 1                   | N
+ 해제      | 락을 획득한 스레드만 | 아무 스레드나
+
+ * 허가 1개짜리(이진 세마포어)도 뮤텍스와 다름: 소유권, 재진입 없음
+ * acquire 없이 release해도 오류 없이 허가 수가 늘어남 -> 반드시 finally에서 짝 맞추기
+
+
+[6. 락 없는 원자 연산: Atomic, CAS]
+
+Atomic 클래스
+ CAS로 락 없이 변수 하나를 안전하게 바꾸는 클래스
+ - 내부 값이 volatile -> 가시성 + 원자성
+ - volatile count++ 은 깨지지만 incrementAndGet()은 안전
+ - 원자적인 건 변수 하나뿐 -> 여러 변수를 함께 바꾸려면 락
+
+          | 락                     | CAS
+ 방식      | 비관적: 먼저 막고 작업  | 낙관적: 일단 시도, 실패하면 재시도
+ 유리할 때 | 충돌 많음, 여러 변수    | 충돌 적음, 변수 하나
+
+CAS (Compare And Swap)
+ 현재 값이 예상 값과 같을 때만 바꾸는 원자적 연산
+ - 같으면 변경(성공), 다르면 그대로(실패) -> 다시 읽고 재시도
+ - CPU 명령 하나(lock cmpxchg)로 실행되어 원자적
+ - 락도 CAS 위에 있음: ReentrantLock의 AQS가 CAS로 state 변경
+
+ABA 문제
+ 값이 A -> B -> A로 바뀌면, CAS는 바뀐 줄 모르고 성공해 버리는 문제
+ 예: 스택 A -> B -> C
+ 1. 스레드 2: 최상단 A, 다음 노드 B를 읽어 둠
+ 2. 스레드 1: A 삭제, B 삭제, A 다시 삽입 -> A -> C
+ 3. 스레드 2: 최상단이 여전히 A -> CAS 성공, 미리 읽어 둔 B를 최상단으로 -> B -> C
+ -> 제거된 B가 다시 연결되고 A는 사라짐
+ 해결: AtomicStampedReference (값 + 버전 stamp 비교) = DB 낙관적 락(version 컬럼)과 같은 원리
+
+LongAdder
+ 여러 칸에 나눠 더하고 읽을 때 합쳐서, CAS 충돌을 줄인 카운터
+ - 경합이 심하면 AtomicLong은 CAS 실패와 재시도 반복 -> CPU 낭비
+ - 장점: 경합이 심할 때 쓰기가 빠름 (칸마다 따로 CAS)
+ - 단점: 읽기 느림(sum()이 모든 칸 합산), 정확한 순간값 보장 X, 메모리 더 씀, compareAndSet 불가
+ - 쓰기 많고 읽기 적은 카운터(조회수 등)에 사용
+
+
+[7. 동시성 컬렉션]
+
+ 상황                      | 선택
+ Map, Set 공유             | ConcurrentHashMap, newKeySet()
+ 읽기 많고 쓰기 드문 List  | CopyOnWriteArrayList
+ 스레드 간 작업 전달        | BlockingQueue
+ 기존 컬렉션을 급히 감쌀 때 | Collections.synchronizedX() (경합 심함)
+
+ConcurrentHashMap
+ 여러 스레드가 동시에 읽고 써도 안전한 HashMap
+ - Map 전체가 아니라 버킷(내부 배열 한 칸) 단위로 작업 -> 경합 감소
+ - 빈 버킷에 넣기 -> CAS / 값이 있는 버킷 -> 그 버킷만 synchronized / 읽기 -> volatile (락 없이)
+ - null 키와 값 불가 (HashMap은 허용)
+ - 연산을 조합하면 원자성 X: map.put(k, map.get(k) + 1) -> 두 스레드가 10을 읽고 둘 다 11 (증가 유실)
+ - 해결: compute(), merge() -> 키 하나의 읽기 -> 계산 -> 갱신을 원자적으로 (람다는 짧게, 실행 중 버킷 잠김)
+ - 단점: 단일 스레드에서는 HashMap보다 느림, 같은 버킷 경합이 몰리면 느려짐
+
+CopyOnWriteArrayList
+ 쓸 때마다 배열을 복사해서 교체하는, 읽기에 유리한 List
+ - 읽기: 락 없이 현재 배열 그대로
+ - 쓰기: 락 -> 새 배열에 복사 후 수정 -> 참조 교체
+ - 순회: 시작 시점 배열(스냅샷) 사용 -> ConcurrentModificationException 없음
+ - 단점: 쓸 때마다 전체 복사(메모리), 순회 중 변경은 안 보임
+ - 읽기 많고 쓰기 드문 곳 (이벤트 리스너 목록 등)
+
+BlockingQueue
+ 가득 차면 넣는 스레드를, 비어 있으면 꺼내는 스레드를 대기시키는 Queue
+ - 스레드 간 데이터 전달을 안전하게 (단, 메모리 기반이라 프로세스가 죽으면 유실)
+                     | 넣기 (가득 찼을 때)  | 꺼내기 (비었을 때)
+ 대기                | put()                | take()
+ 즉시 반환           | offer(): false       | poll(): null
+ 정해진 시간만 대기   | offer(e, 1, SECONDS) | poll(1, SECONDS)
+ - ArrayBlockingQueue : 크기 고정
+ - LinkedBlockingQueue: 지정 안 하면 사실상 무한 (Integer.MAX_VALUE) -> 계속 쌓여 메모리 부족 위험
+ - 사용처: Producer-Consumer, 비동기 작업, 스레드 풀의 작업 대기열
+
+Collections.synchronizedX()
+ 기존 컬렉션의 모든 메서드를 락 하나(synchronized)로 감싸는 래퍼
+ - 전체에 락 하나 -> 읽기도 락, 경합 심함
+ - 순회는 보호 안 됨 -> synchronized (list) { for ... } 로 직접 감싸야 함 (안 하면 CME)
+ - Map, Set: synchronizedMap은 전체 락 / ConcurrentHashMap은 버킷 락, 읽기 락 없음 -> 대부분 후자
+ - List: synchronizedList는 읽기도 락 (쓰기 많을 때) / CopyOnWriteArrayList는 읽기 락 없음 (읽기, 순회 많을 때)
+
+
+[8. 스레드 실행: ExecutorService]
+
+ExecutorService
+ 스레드를 직접 만들고 관리하지 않고, 스레드 풀에 작업을 제출해 실행하도록 추상화한 인터페이스
+ - 스레드 재사용 -> 생성 비용, 관리 부담 감소
+ - 단, 풀 설정이 중요하고 종료와 예외 처리는 직접 챙겨야 함
+ - execute(Runnable): 반환 없음, 예외는 워커 스레드에서 바로 터짐
+ - submit(Runnable 또는 Callable): Future 반환, 예외는 Future에 담겨 get() 전까지 안 보임
+ - shutdown(): 새 작업 거부, 기존 작업 끝나면 종료
+ - shutdownNow(): 실행 중 작업 interrupt, 대기 작업 목록 반환
+ - awaitTermination(t): 종료까지 최대 t 대기 -> 못 끝나면 shutdownNow()
+
+ThreadPoolExecutor
+ ExecutorService의 대표 구현체, 풀 크기, 대기 큐, 거부 정책을 직접 설정
+ 설정: CorePoolSize, MaximumPoolSize, KeepAliveTime, BlockingQueue, RejectedExecutionHandler, ThreadFactory
+
+ 작업 처리 과정
+ 1. 워커 < Core              -> 새 워커 생성 후 실행 (놀고 있는 워커가 있어도)
+ 2. 워커 >= Core, 큐 여유     -> 큐에 적재
+ 3. 큐 가득 참, 워커 < Max    -> 스레드 추가 생성 후 실행
+ 4. 워커 = Max               -> 거부 정책 실행
+
+ 큐 종류
+ - LinkedBlockingQueue (무한): 큐가 안 차서 Max 무시, Core만 동작
+ - ArrayBlockingQueue (고정) : 큐가 차면 Max까지 스레드 추가
+ - SynchronousQueue (용량 0) : 쌓지 않고 바로 Max까지 스레드 추가
+   넣으려면 꺼내갈 스레드가 그 순간 기다리고 있어야 함 -> 없으면 적재 실패 -> 3단계로
+
+ 거부 정책
+ - AbortPolicy (기본)  : RejectedExecutionException
+ - CallerRunsPolicy    : 제출한 스레드가 직접 실행 (제출 속도가 자연히 늦춰짐)
+ - DiscardPolicy       : 조용히 버림
+ - DiscardOldestPolicy : 가장 오래된 작업을 버리고 다시 제출
+
+ Executors 팩토리 (실무에서는 ThreadPoolExecutor 직접 설정)
+ - newFixedThreadPool(n)     : Core = Max = n, 무한 큐 -> 작업이 쌓여 OOM
+ - newCachedThreadPool()     : Core 0, Max 무한, SynchronousQueue, 60초 -> 스레드 무한 생성
+ - newSingleThreadExecutor() : 스레드 1개, 무한 큐 -> 작업이 쌓여 OOM
+
+ThreadPoolTaskExecutor
+ Spring에서 ThreadPoolExecutor를 감싸 빈 등록과 라이프사이클 관리를 추가한 클래스
+ - 빈 등록, 의존성 주입, 컨텍스트 종료 시 풀도 종료, @Async 실행기
+ - 기본값 함정: core 1, max Integer.MAX_VALUE, queueCapacity Integer.MAX_VALUE
+   -> 큐가 안 차서 사실상 스레드 1개 (max를 늘려도 소용없음) -> queueCapacity 지정 필수
+ - @Async: @EnableAsync 필요, 같은 클래스 안에서 호출하면 프록시를 안 거쳐 동기로 실행
+
+
+[9. 데드락]
+
+데드락
+ 두 개 이상의 스레드가 락을 쥔 채 서로 상대의 락을 기다려 영원히 멈추는 상태
+ 발생 조건 (4개 모두 만족해야 발생 -> 하나만 깨면 예방)
+ - 상호 배제: 자원을 한 스레드만 사용
+ - 점유 대기: 락을 쥔 채 다른 락을 기다림
+ - 비선점   : 남의 락을 뺏을 수 없음
+ - 순환 대기: A는 B를, B는 A를 기다림
+ 예: 스레드 1은 a -> b, 스레드 2는 b -> a 순서로 락
+ 예방
+ - 락 순서 고정 (항상 a -> b)              : 순환 대기를 깸 (가장 일반적)
+ - tryLock(timeout), 못 얻으면 쥔 락 풀기  : 점유 대기를 깸 (ReentrantLock만 가능)
+ - 락 중첩 피하기, 범위 최소화              : 발생 기회 자체를 줄임
+ 확인: 스레드 덤프(jstack)에 "Found one Java-level deadlock"
+
+
+[10. 꼬리질문 대비]
+
+Q. @Transactional 메서드에 synchronized를 걸면 안전한가?
+ -> 락이 풀린 뒤에 커밋되므로, 그 사이 다른 스레드가 커밋 전 데이터를 읽을 수 있음
+    서버가 여러 대면 JVM 락은 의미 없음 -> DB 락(비관적/낙관적)이나 분산 락
+
+Q. volatile만으로 count++이 안전하지 않은 이유?
+ -> 가시성만 보장하고 원자성은 보장하지 않음, 읽기 -> 더하기 -> 쓰기 사이에 끼어듦 -> Atomic 사용
+
+Q. synchronized 대신 ReentrantLock을 쓰는 경우?
+ -> 타임아웃, 인터럽트, 공정성, 대기 조건 여러 개가 필요할 때
+
+Q. 뮤텍스와 세마포어의 차이?
+ -> 동시 접근 1 vs N, 그리고 소유권 (뮤텍스는 획득한 스레드만 해제)
+
+Q. ConcurrentHashMap인데 get 후 put하면 값이 유실되는 이유?
+ -> 메서드 하나하나만 원자적, 조합은 원자적이지 않음 -> compute(), merge()
+
+Q. 스레드 풀 Max를 늘렸는데 스레드가 안 늘어나는 이유?
+ -> 무한 큐(LinkedBlockingQueue)라서 큐가 차지 않아 Max 단계까지 가지 않음
+    ThreadPoolTaskExecutor 기본값도 같은 함정 -> queueCapacity 지정
+
+Q. submit()으로 던진 작업의 예외가 안 보이는 이유?
+ -> Future에 담겨서 get()을 호출해야 ExecutionException으로 드러남
+
+Q. 같은 클래스 안에서 @Async 메서드를 호출하면?
+ -> 프록시를 거치지 않아 동기로 실행됨
+
+Q. 데드락을 막는 가장 일반적인 방법?
+ -> 락 획득 순서 고정 (순환 대기 제거), 또는 tryLock(timeout)
+
+
+[11. 30초 답변용 요약]
+
+단일 서버의 동시성 문제는 JVM 안의 공유 자원을 여러 스레드가 동시에 바꿀 때 생깁니다.
+상호 배제가 필요하면 synchronized나 ReentrantLock 같은 뮤텍스를 쓰고,
+타임아웃이나 공정성이 필요하면 ReentrantLock, 읽기가 많으면 ReadWriteLock을 씁니다.
+동시 접근 수만 제한하려면 세마포어, 변수 하나는 CAS 기반 Atomic 클래스로 락 없이 처리합니다.
+컬렉션은 ConcurrentHashMap 같은 동시성 컬렉션을, 스레드는 ExecutorService 스레드 풀로 관리합니다.
+락을 여러 개 쓰면 데드락을 조심해야 하고, DB 정합성이나 서버가 여러 대인 경우는 JVM 락으로 부족해서 DB 락이나 분산 락을 씁니다.
