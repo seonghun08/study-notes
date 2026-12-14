@@ -1,6 +1,6 @@
 // 노트 본문용 작은 마크다운 렌더러
 // 지원: ## 소제목, - 목록(2칸 들여쓰기 중첩), ```java 코드```, ```flow 흐름도```, > 콜아웃, | 표 |, **굵게**, `코드`,
-//       [[노트id]] / [[노트id|표시 텍스트]] 노트 링크, [텍스트](https://...) 외부 링크
+//       [[노트id]] / [[노트id|표시 텍스트]] 노트 링크, [텍스트](https://...) 외부 링크, [텍스트](visuals/x.html) 저장소 안 페이지 (둘 다 새 탭)
 // 사용: Markdown.render(text), 링크 제목은 Markdown.setLinkResolver(id => 제목 또는 null)로 연결
 window.Markdown = (() => {
   let resolveTitle = () => null; // 노트 id → 제목 (없는 노트면 null → 취소선 표시)
@@ -19,7 +19,7 @@ window.Markdown = (() => {
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => resolveTitle(id) != null
         ? `<a href="#${id}">${label || esc(resolveTitle(id))}</a>` : `<span class="broken" title="없는 노트">${label || id}</span>`)
-      .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+      .replace(/\[([^\]]+)\]\(((?:https?:|[\w-]+\/)[^)\s]*)\)/g, '<a class="ext" href="$2" target="_blank" rel="noopener">$1</a>');
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
   }
   function md(src) {

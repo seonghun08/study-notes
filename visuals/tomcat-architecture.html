@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomcat 내부 구조와 요청 처리 흐름</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #f2f4f6; --card: #ffffff; --sub: #f9fafb; --fill: #f2f4f6; --line: #e5e8eb;
+    --t1: #191f28; --t2: #4e5968; --t3: #8b95a1;
+    --blue: #3182f6; --blue-d: #1b64da; --blue-bg: #e8f3ff;
+    --green: #03b26c; --green-bg: #e5f8ef;
+    --c-coyote: #3182f6; --c-catalina: #03b26c; --c-valve: #fe9800; --c-filter: #a855f7; --c-servlet: #f04452;
+    --shadow: 0 1px 3px rgba(0,23,51,.04), 0 6px 20px rgba(0,23,51,.04);
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--t1); letter-spacing: -0.01em;
+         font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         font-size: 15px; -webkit-font-smoothing: antialiased; }
+  code { font-family: var(--mono); font-size: .86em; background: var(--fill); color: var(--t2); padding: 2px 6px; border-radius: 6px; }
+
+  header { max-width: 1480px; margin: 0 auto; padding: 44px 32px 8px; }
+  .eyebrow { color: var(--blue); font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  h1 { margin: 0 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
+  header p { margin: 0; color: var(--t2); font-size: 16px; line-height: 1.6; }
+
+  .layout { max-width: 1480px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; padding: 24px 32px 48px; }
+  @media (max-width: 1150px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border-radius: 24px; padding: 24px; box-shadow: var(--shadow); }
+
+  /* ---------- diagram ---------- */
+  .diagram { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .client { margin-top: 150px; }
+
+  .box { border-radius: 18px; padding: 16px; }
+  .box > .label { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .box > .label .ttl { font-size: 14px; font-weight: 700; color: var(--t1); display: flex; align-items: center; gap: 8px; }
+  .box > .label .tag { font-family: var(--mono); font-size: 11.5px; color: var(--t3); }
+  .box { border: 1px solid var(--zone-line, #d1d6db); }
+  .server  { background: #eef0f3; border-color: #d1d6db; padding: 18px; }
+  .service { background: #ffffff; border-color: #c4cad1; }
+  .z-connector { background: #eef5ff; border-color: #9ec5fa; }
+  .z-connector > .label .ttl { color: #1b64da; }
+  .z-engine { background: #ebf8f1; border-color: #8fd5b2; }
+  .z-engine > .label .ttl { color: #028a54; }
+  .z-host    { background: #ffffff; border-color: #b9c0c8; }
+  .z-context { background: #f2f4f6; border-color: #b9c0c8; }
+  .z-wrapper { background: #ffffff; border-color: #b9c0c8; }
+  .box > .label { padding-bottom: 10px; border-bottom: 1px solid rgba(0,23,51,.07); }
+  .lv { font-size: 11px; font-weight: 700; color: #6b7684; background: #e5e8eb; padding: 2px 7px; border-radius: 6px; letter-spacing: 0; }
+  .z-connector .lv { color: #1b64da; background: #d6e7ff; }
+  .z-engine > .label .lv { color: #028a54; background: #ccefdd; }
+  .chip { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+  .chip.coyote { color: var(--c-coyote); background: color-mix(in srgb, var(--c-coyote) 12%, transparent); }
+  .chip.catalina { color: var(--c-catalina); background: color-mix(in srgb, var(--c-catalina) 12%, transparent); }
+
+  .row { display: grid; gap: 8px; }
+  .connector-row { grid-template-columns: 1.7fr 1fr 1fr; align-items: end; }
+  .endpoint-row { grid-template-columns: repeat(3, 1fr); }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .sublabel { font-size: 12.5px; font-weight: 600; color: var(--t3); margin: 0 0 8px 2px; }
+
+  .comp { position: relative; background: var(--card); border: 1.5px solid transparent; border-radius: 14px; padding: 11px 13px; cursor: pointer;
+          box-shadow: 0 0 0 1px var(--line) inset; transition: background .2s, box-shadow .2s, transform .2s; }
+  .z-host > .pipeline .comp, .z-wrapper > .pipeline .comp { background: #f2f4f6; box-shadow: none; }
+  .comp:hover { transform: translateY(-1px); background: var(--fill); }
+  .comp .name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .comp .name::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dot, var(--t3)); flex: none; }
+  .comp .cls { word-break: keep-all; font-size: 12px; color: var(--t3); margin-top: 3px; padding-left: 14px; line-height: 1.4; }
+  .comp.k-coyote { --dot: var(--c-coyote); }
+  .comp.valve { --dot: var(--c-valve); }
+  .comp.filter { --dot: var(--c-filter); }
+  .comp.servlet { --dot: var(--c-servlet); }
+  .comp.client-comp { text-align: center; padding: 18px 8px; background: var(--card); box-shadow: var(--shadow), 0 0 0 1px var(--line) inset; }
+  .comp.client-comp .name { justify-content: center; font-size: 15px; }
+  .comp.client-comp .name::before { display: none; }
+  .comp.client-comp .cls { padding: 0; }
+  .diagram .comp.visited:not(.active) { background: #ffffff; box-shadow: 0 0 0 1px #9ec5fa inset; }
+  .comp.visited:not(.active) .name { color: var(--blue-d); }
+  .diagram .comp.active { background: #ffffff; box-shadow: 0 0 0 2px var(--blue) inset, 0 8px 24px color-mix(in srgb, var(--blue) 22%, transparent); transform: translateY(-2px); }
+  .comp.active .name { color: var(--blue); }
+  .comp.selected::after { content: ""; position: absolute; inset: -5px; border-radius: 18px; border: 2px dashed var(--t3); pointer-events: none; }
+
+  .pipeline { display: flex; align-items: stretch; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pipeline:last-child { margin-bottom: 0; }
+  .pipeline .comp { flex: 1 1 130px; }
+  .arrow { align-self: center; color: var(--t3); font-size: 13px; }
+
+  #token { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--blue);
+           box-shadow: 0 0 0 6px color-mix(in srgb, var(--blue) 22%, transparent); left: 0; top: 0; pointer-events: none; z-index: 10; opacity: 0;
+           transition: transform .75s cubic-bezier(.33,1,.68,1), opacity .3s, background .3s, box-shadow .3s; }
+  #token.resp { background: var(--green); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 25%, transparent); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--t2); margin-top: 18px; padding-left: 4px; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+  /* ---------- side ---------- */
+  .side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; align-self: start; }
+  .bar { height: 4px; background: var(--fill); border-radius: 999px; overflow: hidden; margin-bottom: 20px; }
+  .bar i { display: block; height: 100%; background: var(--blue); border-radius: 999px; transition: width .4s ease; }
+  .meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .phase { font-size: 13px; font-weight: 700; color: var(--blue); background: var(--blue-bg); padding: 5px 10px; border-radius: 8px; }
+  .phase.resp { color: var(--green); background: var(--green-bg); }
+  .progress { font-size: 13px; color: var(--t3); font-weight: 500; }
+  .step-title { font-size: 20px; font-weight: 700; margin: 0 0 10px; line-height: 1.4; letter-spacing: -0.02em; }
+  .step-desc { line-height: 1.75; margin: 0; color: var(--t2); font-size: 15px; word-break: keep-all; }
+  .controls { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; margin-top: 22px; }
+  button { font: inherit; font-size: 15px; font-weight: 600; padding: 13px 0; border-radius: 14px; border: 0; cursor: pointer;
+           background: var(--fill); color: var(--t2); transition: background .15s, transform .1s; }
+  button:hover { filter: brightness(.97); }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--blue); color: #fff; }
+  .reset { display: block; margin: 12px auto 0; background: none; padding: 4px 8px; font-size: 13px; font-weight: 500; color: var(--t3); }
+
+  .list-title, .detail-title { font-size: 13px; font-weight: 600; color: var(--t3); margin: 0 0 10px 4px; }
+  .steps { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; }
+  .steps li { padding: 9px 10px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--t2); transition: background .15s; }
+  .steps li:hover { background: var(--sub); }
+  .steps .n { width: 24px; height: 24px; border-radius: 50%; background: var(--fill); color: var(--t3); font-size: 12px; font-weight: 600; display: grid; place-items: center; flex: none; }
+  .steps li.done .n { background: var(--blue-bg); color: var(--blue); }
+  .steps li.on { background: var(--blue-bg); color: var(--blue-d); font-weight: 600; }
+  .steps li.on .n { background: var(--blue); color: #fff; }
+
+  .detail h3 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
+  .detail .cls { font-family: var(--mono); font-size: 12px; color: var(--t3); margin-bottom: 14px; word-break: break-all; }
+  .detail p { margin: 0 0 14px; line-height: 1.7; color: var(--t2); word-break: keep-all; }
+  .detail pre { margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.6; background: var(--sub); color: var(--t2); padding: 14px 16px; border-radius: 14px; overflow-x: auto; white-space: pre; }
+  .hint { color: var(--t3); font-size: 14px; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Apache Tomcat 9 · 10 / NIO Connector</div>
+  <h1>요청 하나가 응답이 되기까지</h1>
+  <p>재생을 누르면 요청이 지나가는 경로를 단계별로 보여드려요. 구성 요소를 누르면 상세 설명과 설정 예시를 볼 수 있어요.</p>
+</header>
+
+<div class="layout">
+  <div class="panel">
+    <div class="diagram" id="diagram">
+      <div id="token"></div>
+
+      <div class="client">
+        <div class="comp client-comp" data-id="client"><div class="name">🌐 Client</div><div class="cls">브라우저 · API</div></div>
+      </div>
+
+      <div class="box server">
+        <div class="label"><span class="ttl"><span class="lv">L0</span>Server</span><span class="tag">StandardServer · :8005</span></div>
+        <div class="box service">
+          <div class="label"><span class="ttl"><span class="lv">L1</span>Service "Catalina"</span><span class="tag">StandardService</span></div>
+
+          <!-- Connector / Coyote -->
+          <div class="box z-connector" style="margin-bottom:12px">
+            <div class="label"><span class="ttl"><span class="lv">L2</span>Connector <span class="chip coyote">Coyote · 네트워크와 HTTP</span></span><span class="tag">HTTP/1.1 · :8080</span></div>
+            <div class="row connector-row">
+              <div>
+                <div class="sublabel">NioEndpoint</div>
+                <div class="row endpoint-row">
+                  <div class="comp k-coyote" data-id="acceptor"><div class="name">Acceptor</div><div class="cls">연결 수락</div></div>
+                  <div class="comp k-coyote" data-id="poller"><div class="name">Poller</div><div class="cls">I/O 감시</div></div>
+                  <div class="comp k-coyote" data-id="executor"><div class="name">Executor</div><div class="cls">스레드 풀</div></div>
+                </div>
+              </div>
+              <div class="comp k-coyote" data-id="processor"><div class="name">Http11Processor</div><div class="cls">HTTP 파싱 · 응답 출력</div></div>
+              <div class="stack">
+                <div class="comp k-coyote" data-id="adapter"><div class="name">CoyoteAdapter</div><div class="cls">Servlet 객체로 변환</div></div>
+                <div class="comp k-coyote" data-id="mapper"><div class="name">Mapper</div><div class="cls">처리할 대상 찾기</div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Catalina container -->
+          <div class="box z-engine">
+            <div class="label"><span class="ttl"><span class="lv">L2</span>Engine <span class="chip catalina">Catalina · 컨테이너</span></span><span class="tag">StandardEngine</span></div>
+            <div class="sublabel">Engine Pipeline</div>
+            <div class="pipeline">
+              <div class="comp valve" data-id="engineValve"><div class="name">StandardEngineValve</div><div class="cls">Host로 전달</div></div>
+            </div>
+
+            <div class="box z-host">
+              <div class="label"><span class="ttl"><span class="lv">L3</span>Host "localhost"</span><span class="tag">StandardHost · webapps</span></div>
+              <div class="sublabel">Host Pipeline</div>
+              <div class="pipeline">
+                <div class="comp valve" data-id="accessLog"><div class="name">AccessLogValve</div><div class="cls">접근 로그</div></div>
+                <span class="arrow">›</span>
+                <div class="comp valve" data-id="errorReport"><div class="name">ErrorReportValve</div><div class="cls">에러 페이지</div></div>
+                <span class="arrow">›</span>
+                <div class="comp valve" data-id="hostValve"><div class="name">StandardHostValve</div><div class="cls">Context로 전달</div></div>
+              </div>
+
+              <div class="box z-context">
+                <div class="label"><span class="ttl"><span class="lv">L4</span>Context "/myapp"</span><span class="tag">StandardContext · 웹 애플리케이션</span></div>
+                <div class="sublabel">Context Pipeline</div>
+                <div class="pipeline">
+                  <div class="comp valve" data-id="contextValve"><div class="name">StandardContextValve</div><div class="cls">Wrapper로 전달</div></div>
+                </div>
+
+                <div class="box z-wrapper">
+                  <div class="label"><span class="ttl"><span class="lv">L5</span>Wrapper</span><span class="tag">StandardWrapper · Servlet당 1개</span></div>
+                  <div class="sublabel">Wrapper Pipeline</div>
+                  <div class="pipeline">
+                    <div class="comp valve" data-id="wrapperValve"><div class="name">StandardWrapperValve</div><div class="cls">Servlet 할당 · FilterChain 생성</div></div>
+                  </div>
+                  <div class="sublabel">ApplicationFilterChain</div>
+                  <div class="pipeline">
+                    <div class="comp filter" data-id="filter1"><div class="name">Filter 1</div><div class="cls">CharacterEncoding</div></div>
+                    <span class="arrow">›</span>
+                    <div class="comp filter" data-id="filter2"><div class="name">Filter 2</div><div class="cls">Security · CORS</div></div>
+                    <span class="arrow">›</span>
+                    <div class="comp servlet" data-id="servlet"><div class="name">Servlet</div><div class="cls">DispatcherServlet</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legend">
+      <span style="--c: var(--c-coyote)">Coyote 커넥터</span>
+      <span style="--c: var(--c-valve)">Valve</span>
+      <span style="--c: var(--c-filter)">Filter</span>
+      <span style="--c: var(--c-servlet)">Servlet</span>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="panel">
+      <div class="bar"><i id="bar"></i></div>
+      <div class="meta">
+        <span class="phase" id="phase"></span>
+        <span class="progress" id="progress"></span>
+      </div>
+      <div class="step-title" id="stepTitle"></div>
+      <p class="step-desc" id="stepDesc"></p>
+      <div class="controls">
+        <button id="prev">이전</button>
+        <button id="play" class="primary">재생하기</button>
+        <button id="next">다음</button>
+      </div>
+      <button id="reset" class="reset">처음부터 보기</button>
+    </div>
+    <div class="panel" style="padding:20px 14px">
+      <div class="list-title">전체 단계</div>
+      <ul class="steps" id="stepList"></ul>
+    </div>
+    <div class="panel detail" id="detail">
+      <p class="hint">구성 요소를 누르면 상세 설명을 볼 수 있어요.</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+const STEPS = [
+  { id: "client", phase: "요청", title: "클라이언트가 요청 전송",
+    desc: "브라우저가 <code>GET /myapp/users</code> 요청을 보냅니다. TCP 연결(3-way handshake)이 맺어지면 커넥션은 OS의 accept 대기열(크기: <code>acceptCount</code>)에 들어갑니다." },
+  { id: "acceptor", phase: "연결 수락", title: "Acceptor가 소켓 수락",
+    desc: "전용 Acceptor 스레드가 <code>ServerSocketChannel.accept()</code>로 연결을 받습니다. 현재 연결 수가 <code>maxConnections</code>(NIO 기본 8192)에 도달하면 여기서 대기합니다. 수락한 소켓은 Non-blocking으로 설정한 뒤 Poller에게 넘깁니다." },
+  { id: "poller", phase: "연결 수락", title: "Poller가 읽기 이벤트 감지",
+    desc: "Poller 스레드는 Java NIO <code>Selector</code>로 많은 소켓을 감시하다가, 데이터가 들어와 읽을 수 있는 소켓이 생기면 <code>SocketProcessor</code> 작업을 만들어 Executor에 제출합니다. 스레드 하나가 수천 개의 커넥션을 감시할 수 있는 이유입니다." },
+  { id: "executor", phase: "스레드 할당", title: "Worker 스레드 할당",
+    desc: "Executor(스레드 풀, <code>http-nio-8080-exec-N</code>)에서 worker 스레드 1개가 요청을 맡습니다. 이 스레드가 응답이 끝날 때까지 요청을 처리합니다(thread-per-request). 동시에 처리할 수 있는 최대 개수는 <code>maxThreads</code>(기본 200)입니다." },
+  { id: "processor", phase: "HTTP 파싱", title: "Http11Processor가 HTTP 파싱",
+    desc: "소켓 버퍼에서 요청 라인과 헤더를 읽어 <code>org.apache.coyote.Request</code>/<code>Response</code> 객체를 채웁니다. 이 객체는 아직 Servlet API가 아닌 Tomcat 내부용 객체입니다. 바디는 애플리케이션이 실제로 읽을 때 지연 파싱됩니다." },
+  { id: "adapter", phase: "변환", title: "CoyoteAdapter가 Servlet 객체로 변환",
+    desc: "<code>CoyoteAdapter.service()</code>가 Coyote 객체를 감싸 <code>HttpServletRequest</code>/<code>HttpServletResponse</code>를 구현한 Catalina <code>Request</code>/<code>Response</code>를 만듭니다. Coyote(커넥터)와 Catalina(컨테이너)를 잇는 다리입니다." },
+  { id: "mapper", phase: "변환", title: "Mapper가 대상 결정",
+    desc: "Host 헤더와 URI를 보고 어느 <b>Host → Context → Wrapper</b>가 처리할지 결정해 Request에 기록합니다. 예: <code>localhost</code> → <code>/myapp</code> → URL 패턴 <code>/</code>에 매핑된 DispatcherServlet. 세션 ID(쿠키/URL)도 이 단계에서 파싱됩니다." },
+  { id: "engineValve", phase: "컨테이너 Pipeline", title: "Engine Pipeline",
+    desc: "이제 <code>engine.getPipeline().getFirst().invoke(request, response)</code>가 호출됩니다. 각 컨테이너는 Pipeline을 가지고 있고, 등록된 Valve를 순서대로 실행한 다음 마지막 basic valve가 하위 컨테이너의 Pipeline을 호출합니다(책임 연쇄 패턴). StandardEngineValve는 Host의 Pipeline으로 넘깁니다." },
+  { id: "accessLog", phase: "컨테이너 Pipeline", title: "Host Pipeline: AccessLogValve",
+    desc: "<code>server.xml</code>의 <code>&lt;Host&gt;</code> 아래에 설정한 Valve가 실행됩니다. AccessLogValve는 요청을 다음으로 넘기고, 처리가 끝나 돌아올 때 접근 로그(<code>localhost_access_log.*.txt</code>)를 기록합니다." },
+  { id: "errorReport", phase: "컨테이너 Pipeline", title: "Host Pipeline: ErrorReportValve",
+    desc: "하위 처리가 끝난 뒤 응답 상태가 4xx/5xx이거나 예외가 발생했다면, 이 Valve가 Tomcat 기본 HTML 에러 페이지를 만듭니다. 운영 환경에서는 <code>showServerInfo=\"false\"</code>와 <code>showReport=\"false\"</code>로 버전 정보를 숨기는 경우가 많습니다." },
+  { id: "hostValve", phase: "컨테이너 Pipeline", title: "StandardHostValve",
+    desc: "현재 스레드의 Context ClassLoader를 웹앱의 <code>WebappClassLoader</code>로 바꾼 다음 Context의 Pipeline을 호출합니다. 웹앱마다 클래스가 격리되는 이유입니다. 예외가 나면 <code>web.xml</code>의 <code>&lt;error-page&gt;</code> 설정에 따라 에러 페이지로 forward합니다." },
+  { id: "contextValve", phase: "컨테이너 Pipeline", title: "StandardContextValve",
+    desc: "<code>/WEB-INF</code>, <code>/META-INF</code> 경로로 직접 접근하면 404로 막습니다. 그다음 매핑된 Wrapper의 Pipeline을 호출합니다. 웹앱을 재배포 중이면 끝날 때까지 대기합니다." },
+  { id: "wrapperValve", phase: "Servlet 실행 준비", title: "StandardWrapperValve: Servlet 할당과 FilterChain 생성",
+    desc: "<code>wrapper.allocate()</code>로 Servlet 인스턴스를 얻습니다. 첫 요청이면 이때 클래스를 로드하고 <code>init()</code>을 호출합니다(<code>load-on-startup</code> 설정 시 기동할 때 미리 처리). 이어서 URL에 매칭되는 Filter들로 <code>ApplicationFilterChain</code>을 만듭니다. Servlet은 기본적으로 싱글톤이라 여러 스레드가 동시에 사용합니다." },
+  { id: "filter1", phase: "Filter Chain", title: "Filter 1 실행",
+    desc: "<code>filter.doFilter(req, res, chain)</code>이 호출됩니다. Filter 안에서 <code>chain.doFilter()</code>를 호출해야 다음 Filter로 넘어가고, 호출하지 않으면 요청이 여기서 끝납니다. <code>chain.doFilter()</code> 이후의 코드는 응답이 돌아올 때 실행됩니다." },
+  { id: "filter2", phase: "Filter Chain", title: "Filter 2 실행",
+    desc: "보안(Spring Security의 <code>DelegatingFilterProxy</code>), CORS, 로깅 같은 공통 처리가 Filter 단계에서 이뤄집니다. Spring의 <code>HandlerInterceptor</code>는 Filter가 아니라 DispatcherServlet 안에서 동작합니다." },
+  { id: "servlet", phase: "Servlet", title: "Servlet.service() 실행",
+    desc: "마지막 Filter가 <code>chain.doFilter()</code>를 호출하면 <code>servlet.service()</code>가 실행됩니다. HttpServlet은 HTTP 메서드에 따라 <code>doGet()</code>/<code>doPost()</code>로 분기합니다. Spring MVC라면 여기서 DispatcherServlet이 HandlerMapping → Controller → 응답 변환(JSON 등)을 처리합니다." },
+  { id: "processor", phase: "응답", resp: true, title: "응답 쓰기",
+    desc: "Servlet이 <code>response.getWriter()</code>/<code>getOutputStream()</code>에 쓴 데이터는 버퍼(<code>OutputBuffer</code>, 기본 8KB)에 쌓입니다. 버퍼가 차거나 flush되면 <code>Http11OutputBuffer</code>가 상태 라인과 헤더를 먼저 쓰고 바디를 소켓으로 내보냅니다. 호출 스택이 Filter → Valve 순서로 거꾸로 돌아오면서 AccessLogValve가 로그를 남기고, <code>CoyoteAdapter</code>가 <code>finishResponse()</code>로 응답을 마무리합니다." },
+  { id: "client", phase: "응답", resp: true, title: "클라이언트가 응답 수신 · Keep-Alive",
+    desc: "응답 전송이 끝나면 worker 스레드는 풀로 돌아갑니다. Keep-Alive 연결이면 소켓은 닫히지 않고 Poller에 다시 등록되어 다음 요청을 기다립니다(<code>keepAliveTimeout</code>, <code>maxKeepAliveRequests</code>). 그 시간 동안에는 스레드를 점유하지 않습니다." },
+];
+
+const DETAILS = {
+  client: { name: "Client", cls: "HTTP 클라이언트", desc: "브라우저, 앱, 다른 서버 등 HTTP 요청을 보내는 쪽입니다." },
+  acceptor: { name: "Acceptor", cls: "org.apache.tomcat.util.net.Acceptor", desc: "새 TCP 연결을 accept하는 전용 스레드입니다. 연결 수 제한(maxConnections)을 이 단계에서 적용합니다. 제한을 넘으면 새 연결은 OS 대기열(acceptCount)에 쌓이고, 대기열까지 가득 차면 연결이 거부됩니다.",
+    conf: '<Connector port="8080"\n  maxConnections="8192"\n  acceptCount="100" />' },
+  poller: { name: "Poller", cls: "NioEndpoint.Poller", desc: "Selector로 여러 소켓의 I/O 이벤트를 감시합니다. 읽을 데이터가 있는 소켓만 worker 스레드에 넘기기 때문에, Keep-Alive로 놀고 있는 연결은 스레드를 차지하지 않습니다." },
+  executor: { name: "Executor (Worker 스레드 풀)", cls: "org.apache.tomcat.util.threads.ThreadPoolExecutor", desc: "실제 요청을 처리하는 스레드 풀입니다. 스레드 덤프에서 http-nio-8080-exec-N 이름으로 보이는 스레드입니다. 모든 스레드가 바쁘면 새 작업은 큐에서 대기합니다. Spring Boot에서는 server.tomcat.threads.max 등으로 설정합니다.",
+    conf: '<Connector port="8080"\n  maxThreads="200"\n  minSpareThreads="10" />\n\n# Spring Boot\nserver.tomcat.threads.max=200\nserver.tomcat.threads.min-spare=10' },
+  processor: { name: "Http11Processor", cls: "org.apache.coyote.http11.Http11Processor", desc: "HTTP/1.1 프로토콜을 처리합니다. 요청 라인과 헤더를 파싱하고, 응답의 상태 라인·헤더·바디를 소켓에 씁니다. Keep-Alive, chunked 인코딩, 압축도 이 단계에서 처리합니다. AJP라면 AjpProcessor, HTTP/2라면 StreamProcessor가 같은 역할을 합니다.",
+    conf: '<Connector port="8080"\n  protocol="HTTP/1.1"\n  connectionTimeout="20000"\n  keepAliveTimeout="20000"\n  maxHttpHeaderSize="8192" />' },
+  adapter: { name: "CoyoteAdapter", cls: "org.apache.catalina.connector.CoyoteAdapter", desc: "커넥터(Coyote)와 컨테이너(Catalina)를 잇는 어댑터입니다. Coyote Request를 HttpServletRequest 구현체로 감싸고, 매핑 결과에 따라 Engine의 Pipeline을 호출합니다. 처리가 끝나면 finishResponse()로 응답을 완료합니다." },
+  mapper: { name: "Mapper", cls: "org.apache.catalina.mapper.Mapper", desc: "Host 이름, Context 경로, Servlet URL 패턴을 미리 정렬된 배열로 들고 있다가, 요청 URI를 받으면 빠르게 대상 컨테이너를 찾습니다. 웹앱이 배포·제거될 때 MapperListener가 이 정보를 갱신합니다." },
+  engineValve: { name: "StandardEngineValve", cls: "org.apache.catalina.core.StandardEngineValve", desc: "Engine Pipeline의 basic valve로, 매핑된 Host의 Pipeline을 호출합니다. Engine 레벨에 Valve를 추가하면 모든 Host에 공통으로 적용됩니다.",
+    conf: '<Engine name="Catalina" defaultHost="localhost">\n  <!-- 여기에 Valve를 추가하면 전체 적용 -->\n  <Host name="localhost" .../>\n</Engine>' },
+  accessLog: { name: "AccessLogValve", cls: "org.apache.catalina.valves.AccessLogValve", desc: "요청마다 접근 로그를 남깁니다. %D(처리 시간 ms) 패턴을 추가하면 느린 요청을 찾는 데 유용합니다.",
+    conf: '<Valve className="org.apache.catalina.valves.AccessLogValve"\n  directory="logs" prefix="localhost_access_log"\n  suffix=".txt"\n  pattern="%h %l %u %t &quot;%r&quot; %s %b %D" />' },
+  errorReport: { name: "ErrorReportValve", cls: "org.apache.catalina.valves.ErrorReportValve", desc: "에러 응답에 Tomcat 기본 HTML 에러 페이지를 씁니다. 운영 환경에서는 서버 버전과 스택트레이스가 노출되지 않도록 설정합니다.",
+    conf: '<Valve className="org.apache.catalina.valves.ErrorReportValve"\n  showReport="false"\n  showServerInfo="false" />' },
+  hostValve: { name: "StandardHostValve", cls: "org.apache.catalina.core.StandardHostValve", desc: "웹앱의 ClassLoader로 전환하고 Context Pipeline을 호출합니다. 예외나 에러 상태 코드가 나오면 web.xml의 <error-page>를 찾아 forward합니다." },
+  contextValve: { name: "StandardContextValve", cls: "org.apache.catalina.core.StandardContextValve", desc: "WEB-INF, META-INF 경로로 직접 접근하는 요청을 차단하고, Wrapper의 Pipeline을 호출합니다. Context 하나가 WAR 파일 또는 웹앱 디렉터리 하나에 해당합니다.",
+    conf: '<!-- webapps/myapp.war 자동 배포 또는 -->\n<Context path="/myapp" docBase="/apps/myapp"\n  reloadable="false" />' },
+  wrapperValve: { name: "StandardWrapperValve", cls: "org.apache.catalina.core.StandardWrapperValve", desc: "Servlet 인스턴스를 할당하고(필요하면 로드와 init) FilterChain을 만든 다음 chain.doFilter()를 호출합니다. 처리가 끝나면 FilterChain을 해제하고 Servlet을 반환합니다. 요청 처리 시간 통계도 여기서 집계합니다." },
+  filter1: { name: "Filter", cls: "jakarta.servlet.Filter (javax.servlet.Filter)", desc: "Servlet 앞뒤에서 공통 로직을 실행합니다. web.xml, @WebFilter 또는 Spring의 FilterRegistrationBean으로 등록하며, 등록 순서대로 체인이 구성됩니다.",
+    conf: 'public void doFilter(req, res, chain) {\n    // 요청 전처리\n    chain.doFilter(req, res);  // 다음으로\n    // 응답 후처리\n}' },
+  filter2: { name: "Filter", cls: "ApplicationFilterChain", desc: "ApplicationFilterChain은 내부 배열과 위치 인덱스(pos)로 다음에 실행할 Filter를 관리합니다. 마지막 Filter 다음에는 servlet.service()를 호출합니다." },
+  servlet: { name: "Servlet", cls: "jakarta.servlet.http.HttpServlet", desc: "실제 비즈니스 처리가 일어나는 곳입니다. 인스턴스 하나를 여러 worker 스레드가 동시에 사용하므로, Servlet이나 Controller의 필드에 요청별 상태를 저장하면 안 됩니다(스레드 안전성 문제).",
+    conf: '// Spring MVC\nDispatcherServlet.service()\n  → doDispatch()\n    → HandlerMapping\n    → HandlerInterceptor.preHandle\n    → @Controller 메서드\n    → HttpMessageConverter (JSON)' },
+};
+
+const diagram = document.getElementById("diagram");
+const token = document.getElementById("token");
+const comps = {};
+document.querySelectorAll(".comp[data-id]").forEach(el => {
+  comps[el.dataset.id] = el;
+  el.addEventListener("click", () => showDetail(el.dataset.id));
+});
+
+const list = document.getElementById("stepList");
+STEPS.forEach((s, i) => {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="n">${i + 1}</span><span>${s.title}</span>`;
+  li.addEventListener("click", () => { stop(); go(i); });
+  list.appendChild(li);
+});
+
+let cur = -1, timer = null;
+
+function moveToken(id, resp) {
+  const el = comps[id];
+  const d = diagram.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x = r.left - d.left + r.width / 2 - 9, y = r.top - d.top + r.height / 2 - 9;
+  token.style.transform = `translate(${x}px, ${y}px)`;
+  token.style.opacity = 1;
+  token.classList.toggle("resp", !!resp);
+}
+
+function go(i) {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  const s = STEPS[cur];
+  Object.values(comps).forEach(c => c.classList.remove("active", "visited"));
+  STEPS.slice(0, cur).forEach(p => comps[p.id].classList.add("visited"));
+  comps[s.id].classList.add("active");
+  moveToken(s.id, s.resp);
+  const ph = document.getElementById("phase");
+  ph.textContent = s.phase; ph.classList.toggle("resp", !!s.resp);
+  document.getElementById("bar").style.width = ((cur + 1) / STEPS.length * 100) + "%";
+  document.getElementById("stepTitle").textContent = s.title;
+  document.getElementById("stepDesc").innerHTML = s.desc;
+  document.getElementById("progress").textContent = `${cur + 1} / ${STEPS.length}`;
+  [...list.children].forEach((li, k) => { li.classList.toggle("on", k === cur); li.classList.toggle("done", k < cur); });
+  list.scrollTop = Math.max(0, list.children[cur].offsetTop - list.offsetTop - 110);
+  showDetail(s.id, true);
+}
+
+function showDetail(id, fromStep) {
+  const d = DETAILS[id];
+  Object.values(comps).forEach(c => c.classList.remove("selected"));
+  if (!fromStep) comps[id].classList.add("selected");
+  const esc = t => t.replace(/&(?!quot;)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  document.getElementById("detail").innerHTML =
+    `<h3>${d.name}</h3><div class="cls">${d.cls}</div><p>${esc(d.desc)}</p>` +
+    (d.conf ? `<pre>${esc(d.conf)}</pre>` : "");
+}
+
+function stop() {
+  clearInterval(timer); timer = null;
+  document.getElementById("play").textContent = "재생하기";
+}
+function play() {
+  if (timer) { stop(); return; }
+  if (cur >= STEPS.length - 1) cur = -1;
+  document.getElementById("play").textContent = "일시정지";
+  go(cur + 1);
+  timer = setInterval(() => {
+    if (cur >= STEPS.length - 1) { stop(); return; }
+    go(cur + 1);
+  }, 3200);
+}
+
+document.getElementById("play").onclick = play;
+document.getElementById("next").onclick = () => { stop(); go(cur + 1); };
+document.getElementById("prev").onclick = () => { stop(); go(cur - 1); };
+document.getElementById("reset").onclick = () => { stop(); go(0); };
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") { stop(); go(cur + 1); }
+  if (e.key === "ArrowLeft") { stop(); go(cur - 1); }
+  if (e.key === " ") { e.preventDefault(); play(); }
+});
+window.addEventListener("resize", () => { if (cur >= 0) moveToken(STEPS[cur].id, STEPS[cur].resp); });
+
+go(0);
+</script>
+</body>
+</html>

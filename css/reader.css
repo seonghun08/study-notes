@@ -108,3 +108,5 @@ body.memo .md > blockquote.shown { animation: memo-show .25s ease-out; }
 .flow-step small { font-size: 12px; font-weight: 500; color: var(--g600); }
 .flow-arrow { color: var(--g400); font-size: 14px; }
 .flow-down { color: var(--g400); padding-left: 84px; font-size: 14px; line-height: 1; }
+/* 새 탭으로 열리는 링크 (외부, visuals/) */
+.md a.ext::after { content: " ↗"; font-size: .85em; }

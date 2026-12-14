@@ -658,6 +658,8 @@ synchronized (b) { synchronized (a) { } } // 순서가 반대 → 데드락
 <script type="text/markdown" data-id="tomcat" data-parent="web-application" data-title="톰캣 (Tomcat)" data-date="2026-12-14" data-tags="톰캣, WAS">
 > **Servlet 스펙을 구현한 서블릿 컨테이너이자, HTTP 요청과 응답을 처리하는 WAS.**
 
+[🧭 톰캣 구조 시각화: 요청 하나가 응답이 되기까지](visuals/tomcat-architecture.html)
+
 | 영역 | 하는 일 |
 | --- | --- |
 | [[tomcat-connector]] | 연결 수락, HTTP 파싱, 스레드 풀 |
@@ -783,6 +785,7 @@ Engine은 이 전체를 받는 입구
 | 9. DispatcherServlet | 스프링 MVC로 ([[dispatcher-servlet]]) |
 
 - 응답 이후는 [[tomcat-response]]
+- 단계별 재생: [🧭 톰캣 구조 시각화](visuals/tomcat-architecture.html)
 </script>
 
 <script type="text/markdown" data-id="dispatcher-servlet" data-parent="tomcat-request-flow" data-title="DispatcherServlet" data-date="2026-12-14" data-tags="스프링 MVC">
