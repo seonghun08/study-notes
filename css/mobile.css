@@ -42,4 +42,8 @@
   .sec-title { font-size: 19px; }
   .code code { font-size: 12.5px; }
   .copy { opacity: 1; }
+  /* 흐름도: 구간 이름을 위로 */
+  .flow-lane { flex-direction: column; gap: 4px; }
+  .flow-label { flex-basis: auto; padding-top: 0; }
+  .flow-down { padding-left: 8px; }
 }

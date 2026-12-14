@@ -1,5 +1,5 @@
 // 노트 본문용 작은 마크다운 렌더러
-// 지원: ## 소제목, - 목록(2칸 들여쓰기 중첩), ```java 코드```, > 콜아웃, | 표 |, **굵게**, `코드`,
+// 지원: ## 소제목, - 목록(2칸 들여쓰기 중첩), ```java 코드```, ```flow 흐름도```, > 콜아웃, | 표 |, **굵게**, `코드`,
 //       [[노트id]] / [[노트id|표시 텍스트]] 노트 링크, [텍스트](https://...) 외부 링크
 // 사용: Markdown.render(text), 링크 제목은 Markdown.setLinkResolver(id => 제목 또는 null)로 연결
 window.Markdown = (() => {
@@ -29,7 +29,7 @@ window.Markdown = (() => {
       if (l.startsWith('```')) {
         const lang = l.slice(3).trim().toLowerCase(), buf = []; i++;
         while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]);
-        i++; out += codeBlock(buf.join('\n'), lang); continue;
+        i++; out += lang === 'flow' ? flow(buf.join('\n')) : codeBlock(buf.join('\n'), lang); continue;
       }
       const h = l.match(/^(#{1,3}) (.*)/);
       if (h) { const lv = Math.min(h[1].length + 1, 4); out += `<h${lv}>${inline(h[2])}</h${lv}>`; i++; continue; }
@@ -70,6 +70,23 @@ window.Markdown = (() => {
   function codeBlock(code, lang) {
     const html = lang === 'java' ? Highlight.java(code) : esc(code);
     return `<div class="code"><div class="code-bar"><span>${esc(lang)}</span><button class="copy" data-copy title="코드 복사">복사</button></div><pre><code>${html}</code></pre></div>`;
+  }
+
+  // ```flow 흐름도: 한 줄 = 한 구간 '구간 이름: 단계 > 단계 > 단계'
+  //  단계 끝의 '(설명)'은 아래 작은 글씨로, 구간마다 색이 바뀌고 구간 사이는 ↓로 이어짐
+  function flow(src) {
+    const lanes = src.split('\n').filter(l => l.trim()).map(l => {
+      const m = l.match(/^\s*([^:>]{1,20}):\s+(.*)$/);
+      return { label: m ? m[1].trim() : '', steps: (m ? m[2] : l).split(/\s+>\s+/).map(s => s.trim()).filter(Boolean) };
+    });
+    const step = s => {
+      const m = s.match(/^(.*?)\s+\(([^()]+)\)$/);
+      return `<span class="flow-step">${inline(m ? m[1] : s)}${m ? `<small>${inline(m[2])}</small>` : ''}</span>`;
+    };
+    return '<div class="flow">' + lanes.map((ln, i) => `<div class="flow-lane c${i % 4}">` +
+      (ln.label ? `<div class="flow-label">${inline(ln.label)}</div>` : '') +
+      `<div class="flow-steps">${ln.steps.map(step).join('<span class="flow-arrow">→</span>')}</div></div>`
+    ).join('<div class="flow-down">↓</div>') + '</div>';
   }
 
 
