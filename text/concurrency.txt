@@ -29,27 +29,27 @@
 
  먼저 던질 질문: 보호하려는 자원이 JVM 메모리뿐인가, DB 정합성까지인가?
   - JVM 내부 자원만 -> 아래 도구로 해결
-  - DB 정합성까지   -> JVM 락만으로는 부족 (DB 락, 분산 락)
+  - DB 정합성까지 -> JVM 락만으로는 부족 (DB 락, 분산 락)
 
 
 [2. 도구 고르기]
 
- 상호 배제                     -> 뮤텍스 (synchronized, ReentrantLock)
- 읽기가 많은 자원              -> ReentrantReadWriteLock
- 동시 접근 수 제한             -> Semaphore
- 값 변경이 다른 스레드에 보이게 -> volatile
- 락 없이 변수 하나 원자적 갱신  -> Atomic 클래스 (경합 심하면 LongAdder)
- 컬렉션 공유                   -> 동시성 컬렉션
- 스레드 생성과 실행 관리        -> ExecutorService (보호 도구가 아니라 실행 도구)
- 락을 여러 개 쓸 때             -> 데드락 주의
+ - 상호 배제 -> 뮤텍스 (synchronized, ReentrantLock)
+ - 읽기가 많은 자원 -> ReentrantReadWriteLock
+ - 동시 접근 수 제한 -> Semaphore
+ - 값 변경이 다른 스레드에 보이게 -> volatile
+ - 락 없이 변수 하나 원자적 갱신 -> Atomic 클래스 (경합 심하면 LongAdder)
+ - 컬렉션 공유 -> 동시성 컬렉션
+ - 스레드 생성과 실행 관리 -> ExecutorService (보호 도구가 아니라 실행 도구)
+ - 락을 여러 개 쓸 때 -> 데드락 주의
 
- 도구          | 목적                    | 동시 접근       | 소유권 | 원자성 | 가시성
- synchronized  | 임계 영역 보호           | 1               | O      | O      | O
- ReentrantLock | 임계 영역 보호 (세밀)    | 1               | O      | O      | O
- RRWL          | 읽기 많은 자원 보호      | 읽기 N / 쓰기 1 | O      | O      | O
- Semaphore     | 동시 접근 수 제한        | N               | X      | -      | -
- volatile      | 변수 가시성              | 제한 없음       | -      | X      | O
- Atomic        | 락 없이 변수 하나 (CAS)  | 제한 없음       | -      | O      | O
+ 도구 비교 (동시 접근 / 소유권 / 원자성 / 가시성)
+ synchronized  : 1 / O / O / O -> 임계 영역 보호
+ ReentrantLock : 1 / O / O / O -> 임계 영역 보호 (세밀한 제어)
+ RRWL          : 읽기 N, 쓰기 1 / O / O / O -> 읽기 많은 자원 보호
+ Semaphore     : N / X / - / - -> 동시 접근 수 제한
+ volatile      : 제한 없음 / - / X / O -> 변수 가시성
+ Atomic        : 제한 없음 / - / O / O -> 락 없이 변수 하나 (CAS)
 
 
 [3. 동기화 키워드]
@@ -84,9 +84,9 @@ volatile
 
 ReentrantLock
  synchronized와 같은 상호 배제 + 더 세밀한 제어
- - 타임아웃        : tryLock(1, TimeUnit.SECONDS)
- - 인터럽트        : lockInterruptibly()
- - 공정성(순서)    : new ReentrantLock(true)
+ - 타임아웃: tryLock(1, TimeUnit.SECONDS)
+ - 인터럽트: lockInterruptibly()
+ - 공정성(순서): new ReentrantLock(true)
  - 대기 조건 여러 개: newCondition() -> await()/signal()
  - 명시적 락이라 반드시 finally에서 unlock()
 
@@ -111,9 +111,9 @@ ReentrantReadWriteLock
  - 예: 커넥션 풀, 외부 API 동시 호출 수 제한
  - acquire(): 허가 1개 획득 (없으면 대기) / release(): 허가 반납
 
-          | 뮤텍스              | 세마포어
- 동시 접근 | 1                   | N
- 해제      | 락을 획득한 스레드만 | 아무 스레드나
+ 뮤텍스와 차이
+ - 동시 접근: 뮤텍스 1 / 세마포어 N
+ - 해제: 뮤텍스는 락을 획득한 스레드만 / 세마포어는 아무 스레드나
 
  * 허가 1개짜리(이진 세마포어)도 뮤텍스와 다름: 소유권, 재진입 없음
  * acquire 없이 release해도 오류 없이 허가 수가 늘어남 -> 반드시 finally에서 짝 맞추기
@@ -127,9 +127,9 @@ Atomic 클래스
  - volatile count++ 은 깨지지만 incrementAndGet()은 안전
  - 원자적인 건 변수 하나뿐 -> 여러 변수를 함께 바꾸려면 락
 
-          | 락                     | CAS
- 방식      | 비관적: 먼저 막고 작업  | 낙관적: 일단 시도, 실패하면 재시도
- 유리할 때 | 충돌 많음, 여러 변수    | 충돌 적음, 변수 하나
+ 락 vs CAS
+ - 락: 비관적 (먼저 막고 작업) -> 충돌 많음, 여러 변수일 때 유리
+ - CAS: 낙관적 (일단 시도, 실패하면 재시도) -> 충돌 적음, 변수 하나일 때 유리
 
 CAS (Compare And Swap)
  현재 값이 예상 값과 같을 때만 바꾸는 원자적 연산
@@ -156,11 +156,10 @@ LongAdder
 
 [7. 동시성 컬렉션]
 
- 상황                      | 선택
- Map, Set 공유             | ConcurrentHashMap, newKeySet()
- 읽기 많고 쓰기 드문 List  | CopyOnWriteArrayList
- 스레드 간 작업 전달        | BlockingQueue
- 기존 컬렉션을 급히 감쌀 때 | Collections.synchronizedX() (경합 심함)
+ - Map, Set 공유 -> ConcurrentHashMap, newKeySet()
+ - 읽기 많고 쓰기 드문 List -> CopyOnWriteArrayList
+ - 스레드 간 작업 전달 -> BlockingQueue
+ - 기존 컬렉션을 급히 감쌀 때 -> Collections.synchronizedX() (경합 심함)
 
 ConcurrentHashMap
  여러 스레드가 동시에 읽고 써도 안전한 HashMap
@@ -182,10 +181,8 @@ CopyOnWriteArrayList
 BlockingQueue
  가득 차면 넣는 스레드를, 비어 있으면 꺼내는 스레드를 대기시키는 Queue
  - 스레드 간 데이터 전달을 안전하게 (단, 메모리 기반이라 프로세스가 죽으면 유실)
-                     | 넣기 (가득 찼을 때)  | 꺼내기 (비었을 때)
- 대기                | put()                | take()
- 즉시 반환           | offer(): false       | poll(): null
- 정해진 시간만 대기   | offer(e, 1, SECONDS) | poll(1, SECONDS)
+ - 넣기 (가득 찼을 때): put() 대기 / offer() 즉시 false / offer(e, 1, SECONDS) 시간만큼 대기
+ - 꺼내기 (비었을 때): take() 대기 / poll() 즉시 null / poll(1, SECONDS) 시간만큼 대기
  - ArrayBlockingQueue : 크기 고정
  - LinkedBlockingQueue: 지정 안 하면 사실상 무한 (Integer.MAX_VALUE) -> 계속 쌓여 메모리 부족 위험
  - 사용처: Producer-Consumer, 비동기 작업, 스레드 풀의 작업 대기열
@@ -215,22 +212,22 @@ ThreadPoolExecutor
  설정: CorePoolSize, MaximumPoolSize, KeepAliveTime, BlockingQueue, RejectedExecutionHandler, ThreadFactory
 
  작업 처리 과정
- 1. 워커 < Core              -> 새 워커 생성 후 실행 (놀고 있는 워커가 있어도)
- 2. 워커 >= Core, 큐 여유     -> 큐에 적재
- 3. 큐 가득 참, 워커 < Max    -> 스레드 추가 생성 후 실행
- 4. 워커 = Max               -> 거부 정책 실행
+ 1. 워커 < Core -> 새 워커 생성 후 실행 (놀고 있는 워커가 있어도)
+ 2. 워커 >= Core, 큐 여유 -> 큐에 적재
+ 3. 큐 가득 참, 워커 < Max -> 스레드 추가 생성 후 실행
+ 4. 워커 = Max -> 거부 정책 실행
 
  큐 종류
  - LinkedBlockingQueue (무한): 큐가 안 차서 Max 무시, Core만 동작
- - ArrayBlockingQueue (고정) : 큐가 차면 Max까지 스레드 추가
- - SynchronousQueue (용량 0) : 쌓지 않고 바로 Max까지 스레드 추가
+ - ArrayBlockingQueue (고정): 큐가 차면 Max까지 스레드 추가
+ - SynchronousQueue (용량 0): 쌓지 않고 바로 Max까지 스레드 추가
    넣으려면 꺼내갈 스레드가 그 순간 기다리고 있어야 함 -> 없으면 적재 실패 -> 3단계로
 
  거부 정책
- - AbortPolicy (기본)  : RejectedExecutionException
- - CallerRunsPolicy    : 제출한 스레드가 직접 실행 (제출 속도가 자연히 늦춰짐)
- - DiscardPolicy       : 조용히 버림
- - DiscardOldestPolicy : 가장 오래된 작업을 버리고 다시 제출
+ - AbortPolicy (기본): RejectedExecutionException
+ - CallerRunsPolicy: 제출한 스레드가 직접 실행 (제출 속도가 자연히 늦춰짐)
+ - DiscardPolicy: 조용히 버림
+ - DiscardOldestPolicy: 가장 오래된 작업을 버리고 다시 제출
 
  Executors 팩토리 (실무에서는 ThreadPoolExecutor 직접 설정)
  - newFixedThreadPool(n)     : Core = Max = n, 무한 큐 -> 작업이 쌓여 OOM
@@ -252,13 +249,13 @@ ThreadPoolTaskExecutor
  발생 조건 (4개 모두 만족해야 발생 -> 하나만 깨면 예방)
  - 상호 배제: 자원을 한 스레드만 사용
  - 점유 대기: 락을 쥔 채 다른 락을 기다림
- - 비선점   : 남의 락을 뺏을 수 없음
+ - 비선점: 남의 락을 뺏을 수 없음
  - 순환 대기: A는 B를, B는 A를 기다림
  예: 스레드 1은 a -> b, 스레드 2는 b -> a 순서로 락
  예방
- - 락 순서 고정 (항상 a -> b)              : 순환 대기를 깸 (가장 일반적)
- - tryLock(timeout), 못 얻으면 쥔 락 풀기  : 점유 대기를 깸 (ReentrantLock만 가능)
- - 락 중첩 피하기, 범위 최소화              : 발생 기회 자체를 줄임
+ - 락 순서 고정 (항상 a -> b) -> 순환 대기를 깸 (가장 일반적)
+ - tryLock(timeout), 못 얻으면 쥔 락 풀기 -> 점유 대기를 깸 (ReentrantLock만 가능)
+ - 락 중첩 피하기, 범위 최소화 -> 발생 기회 자체를 줄임
  확인: 스레드 덤프(jstack)에 "Found one Java-level deadlock"
 
 

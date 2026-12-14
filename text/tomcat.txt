@@ -87,19 +87,21 @@ Engine / Host / Context / Wrapper (톰캣 Catalina 컨테이너 계층, 스프�
 9. DispatcherServlet 호출 -> 이후 스프링 MVC 처리
 
 (스프링 MVC 영역)
-[톰캣]   필터 체인
-           ├─ CharacterEncodingFilter 등
-           └─ DelegatingFilterProxy -> FilterChainProxy (Spring Security)
-                 └─ 내부 SecurityFilterChain (인증/인가 필터들)
+[톰캣] 필터 체인
+ ├─ CharacterEncodingFilter 등
+ └─ DelegatingFilterProxy -> FilterChainProxy (Spring Security)
+     └─ 내부 SecurityFilterChain (인증/인가 필터들)
+
 [스프링] DispatcherServlet.doDispatch()
-           ├─ HandlerMapping: 컨트롤러 + 인터셉터 목록 조회
-           ├─ 인터셉터 preHandle()
-           ├─ HandlerAdapter: ArgumentResolver로 파라미터 바인딩 (@RequestBody 변환 등)
-           ├─ (AOP 프록시) -> 컨트롤러 메서드
-           ├─ 인터셉터 postHandle()
-           ├─ 뷰 렌더링 또는 응답 바디 작성
-           └─ 인터셉터 afterCompletion()
-[톰캣]   필터 체인 역순 복귀
+ ├─ HandlerMapping: 컨트롤러 + 인터셉터 목록 조회
+ ├─ 인터셉터 preHandle()
+ ├─ HandlerAdapter: ArgumentResolver로 파라미터 바인딩 (@RequestBody 변환 등)
+ ├─ (AOP 프록시) -> 컨트롤러 메서드
+ ├─ 인터셉터 postHandle()
+ ├─ 뷰 렌더링 또는 응답 바디 작성
+ └─ 인터셉터 afterCompletion()
+
+[톰캣] 필터 체인 역순 복귀
 
 
 [4. 응답과 스레드 반납]
