@@ -44,7 +44,142 @@
 <script type="text/markdown" data-id="cs" data-title="CS (Computer Science)" data-date="2026-12-13">
 > **모든 기술의 바탕이 되는 컴퓨터 기본 원리.**
 
-정리 예정: 운영체제, 네트워크(HTTP, HTTPS), 자료구조
+- [[data-structure]]
+
+정리 예정: 운영체제, 네트워크(HTTP, HTTPS)
+</script>
+
+<script type="text/markdown" data-id="data-structure" data-parent="cs" data-title="자료구조" data-date="2026-12-30" data-tags="자료구조">
+> **데이터를 효율적으로 저장하고 찾기 위한 구조.**
+
+| 분류 | 기준 | 예시 |
+| --- | --- | --- |
+| [[linear-structure]] | 앞뒤 순서로 한 줄로 이어짐 | 배열, 연결 리스트, 스택, 큐 |
+| [[nonlinear-structure]] | 계층이나 망으로 이어짐 | 트리, 그래프 |
+| [[hash]] | 데이터끼리의 관계 없이 key로 위치를 계산 | 해시 테이블 (HashMap, HashSet) |
+</script>
+
+<script type="text/markdown" data-id="linear-structure" data-parent="data-structure" data-title="선형 구조" data-date="2026-12-30" data-tags="자료구조">
+> **데이터가 앞뒤 순서를 가지고 한 줄로 이어지는 구조.**
+
+정리 예정: 배열, 연결 리스트, 스택, 큐
+</script>
+
+<script type="text/markdown" data-id="nonlinear-structure" data-parent="data-structure" data-title="비선형 구조" data-date="2026-12-30" data-tags="자료구조">
+> **데이터가 계층이나 망으로 이어지는 구조.**
+
+- [[tree]]
+
+정리 예정: 그래프
+</script>
+
+<script type="text/markdown" data-id="tree" data-parent="nonlinear-structure" data-title="트리 (Tree)" data-date="2026-12-30" data-tags="자료구조,트리">
+> **루트에서 시작해 부모-자식 관계로 뻗어 나가는 계층 구조.**
+
+- [[red-black-tree]]
+
+정리 예정: 이진 탐색 트리, 힙, B+Tree
+</script>
+
+<script type="text/markdown" data-id="red-black-tree" data-parent="tree" data-title="레드-블랙 트리 (Red-Black Tree)" data-date="2026-12-30" data-tags="자료구조,트리">
+> **색상 규칙과 회전으로 균형을 유지하는 이진 탐색 트리(BST).**
+
+- BST는 삽입 순서에 따라 한쪽으로 편향될 수 있음 → 최악 O(N)
+- RBT는 색상 변경과 좌/우 회전으로 균형 유지 → 최악에도 **O(log N)**
+
+## 색상 규칙
+
+- Root와 NIL Leaf는 Black
+- Red 노드의 자식은 Black (Red가 연속될 수 없음)
+- 어떤 노드에서든 NIL까지 가는 모든 경로의 **Black 노드 수가 같다**
+</script>
+
+<script type="text/markdown" data-id="hash" data-parent="data-structure" data-title="해시 (Hash)" data-date="2026-12-30" data-tags="자료구조,해시">
+> **해시: 임의 길이의 데이터를 고정 길이 값(해시값)으로 변환하는 것, 또는 그 값.**
+>
+> **해시 테이블: key의 해시값으로 버킷 인덱스를 계산해, key-value를 저장하고 빠르게 찾는 자료구조.**
+
+- **버킷(Bucket)**: 해시 테이블 내부 배열의 한 칸
+- **시간 복잡도**: 평균 O(1), 충돌이 한 버킷에 몰리면 최악 O(N)
+- 충돌 해결 → [[hash-collision]], Java 구현 → [[hash-map]]
+</script>
+
+<script type="text/markdown" data-id="hash-collision" data-parent="hash" data-title="해시 충돌 (Hash Collision)" data-date="2026-12-30" data-tags="자료구조,해시">
+> **서로 다른 key의 해시값이 같거나, 해시값은 달라도 버킷 인덱스가 같은 현상.**
+
+## Separate Chaining (분리 연결법)
+
+**같은 버킷에 노드를 연결**해서 저장한다. ([[hash-map]] 방식)
+
+## Open Addressing (개방 주소법)
+
+충돌하면 **비어 있는 다른 버킷**을 찾아 저장한다. (버킷 하나에 데이터 1개)
+
+- **Linear Probing (선형 탐사)**: 충돌한 칸에서 1칸씩 옆으로 이동하며 빈 버킷을 찾는다.
+- **Quadratic Probing (이차 탐사)**: 충돌한 칸에서 1², 2², 3²칸처럼 제곱만큼 떨어진 빈 버킷을 찾는다.
+- **Double Hashing (이중 해싱)**: 두 번째 해시 함수로 구한 간격만큼 이동하며 빈 버킷을 찾는다.
+
+## 비교
+
+| | Separate Chaining | Open Addressing |
+| --- | --- | --- |
+| 저장 위치 | 버킷에 연결된 노드 | 배열 안의 다른 버킷 |
+| CPU 캐시 | 불리 (노드가 흩어짐) | **유리** (배열이 연속, 특히 선형 탐사) |
+| 메모리 | 노드마다 참조 추가 | 노드 불필요, 대신 빈칸을 넉넉히 유지 |
+| 데이터가 찰수록 | 완만하게 느려짐 | **급격히 느려짐**, 배열 크기 이상 저장 불가 |
+| 삭제 | **간단** (노드 연결만 끊음) | 복잡 (빈칸으로 두면 탐색이 끊겨 **삭제 표시(tombstone)** 등 필요) |
+</script>
+
+<script type="text/markdown" data-id="hash-map" data-parent="hash" data-title="Java HashMap" data-date="2026-12-30" data-tags="자료구조,해시,컬렉션">
+> **hashCode()로 버킷을 찾고, equals()로 key가 같은지 확인하는 Map.**
+
+## 한눈에 보는 저장 흐름: put(key, value)
+
+```flow
+위치 계산: key > 해시값 생성 (hashCode + 상위 비트 보정) > 버킷 인덱스 계산 (기본 배열 크기 16)
+버킷 저장: 비어 있으면 새 노드 저장 > 노드가 있으면 key 비교 (hash → == 또는 equals) > 같으면 값 교체, 다르면 뒤에 연결 (체이닝)
+트리 변환: 한 버킷의 노드 8개 초과 > 배열 64 미만이면 Resize > 배열 64 이상이면 레드-블랙 트리로 변환
+배열 확장: 전체 데이터 수가 Threshold 초과 (16 × 0.75 = 12) > 배열 2배로 Resize (16 → 32)
+```
+
+## 조회 과정: get(key)
+
+1. `hashCode()`로 해시값 생성
+2. `h ^ (h >>> 16)`으로 상위 비트를 하위 비트에 반영
+3. `hash & (n - 1)`로 버킷 인덱스 계산
+4. 버킷 안에서 hash 비교 → `==` 또는 `equals()` 비교
+5. 일치하면 값 반환, 아니면 다음 노드 탐색 (끝까지 없으면 null)
+   - 연결 리스트: 순차 탐색 O(N)
+   - 레드-블랙 트리: 트리 탐색 O(log N)
+
+## Resize
+
+**전체 데이터 수**가 Threshold를 넘으면 Capacity(배열 크기)를 2배로 늘린다.
+
+- Threshold = Capacity × Load Factor (16 × 0.75 = 12)
+- 13번째 신규 데이터 삽입 시 16 → 32
+- Capacity가 **2의 거듭제곱**인 이유: `hash & (n - 1)`이 `hash % n`과 같은 역할을 하려면 필요
+
+## 트리 변환
+
+- 한 버킷의 노드가 **8개를 넘고**(9번째 추가 시) Capacity가 **64 이상**이면 [[red-black-tree]]로 변환 → 최악 O(N)을 O(log N)으로 줄임
+- Capacity가 64 미만이면 변환 대신 Resize
+- Resize로 나뉜 노드가 6개 이하가 되면 다시 연결 리스트로 변환
+
+## equals / hashCode 규약
+
+- `equals()`가 같으면 `hashCode()`도 **반드시 같아야** 한다. (역은 성립하지 않음)
+- `equals()`만 재정의하면 같은 key도 다른 버킷을 찾아가 조회에 실패할 수 있다.
+
+## 꼬리질문
+
+- **Q. HashMap은 왜 개방 주소법이 아니라 체이닝을 쓸까?**
+  - 어떤 key가 와도 **성능이 안정적**이어서 범용 Map에 적합하다. ([[hash-collision]] 비교 참고)
+  - 데이터가 차거나 `hashCode()` 품질이 나빠도 완만하게 느려지고, 심하면 트리로 바꿔 O(log N)을 보장한다.
+  - 삭제가 간단하다. (노드 연결만 끊음)
+  - 개방 주소법의 캐시 이점도 Java에서는 줄어든다. 배열에 객체가 아닌 **참조**가 담겨, key를 비교하려면 결국 객체를 따라가야 한다.
+- **Q. Java에서 개방 주소법을 쓰는 곳은?**
+  - `IdentityHashMap`, `ThreadLocal` 내부의 `ThreadLocalMap` (둘 다 선형 탐사)
 </script>
 
 <script type="text/markdown" data-id="java" data-title="Language (Java)" data-date="2026-12-13">
